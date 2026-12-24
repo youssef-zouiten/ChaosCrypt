@@ -8,12 +8,29 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from numba import njit
 
 from src.chaos import ChaosElements, ChaosKey, generer_elements, validate_key
 from src.cipher import chiffrer_image, dechiffrer_image
+from src.samples import apercu
 
 CANAUX = ["R", "G", "B"]
 DIRECTIONS = ["Horizontale", "Verticale", "Diagonale"]
+
+
+@njit
+def _compter_ecarts(a, b):
+    compte = np.zeros(256, dtype=np.int64)
+    for i in range(len(a)):
+        compte[abs(np.int64(a[i]) - np.int64(b[i]))] += 1
+    return compte
+
+
+def histogramme_ecarts(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Compte les écarts absolus |a - b| de deux tableaux uint8 de même forme."""
+    if a.shape != b.shape:
+        raise ValueError("Les deux tableaux doivent avoir les mêmes dimensions.")
+    return _compter_ecarts(np.ascontiguousarray(a).reshape(-1), np.ascontiguousarray(b).reshape(-1))
 
 
 def calcul_entropie(canal: np.ndarray) -> float:
@@ -71,6 +88,13 @@ def analyser_correlations(
     for direction in DIRECTIONS:
         x_ref, _ = paires_adjacentes(original[:, :, 0], direction)
         total = len(x_ref)
+        if total == 0:  # image d'une seule ligne ou d'une seule colonne
+            for canal in CANAUX:
+                rows.append({"Direction": direction, "Canal": canal, "Corrélation originale": float("nan"),
+                             "Corrélation chiffrée": float("nan"), "Paires": 0})
+                vide = np.empty(0, dtype=np.uint8)
+                samples_plot[(direction, canal)] = (vide, vide, vide, vide)
+            continue
         count = min(n_pairs, total)
         indices = rng.choice(total, size=count, replace=False)
 
@@ -100,13 +124,14 @@ def analyser_correlations(
 
 def evaluer_reconstruction(original: np.ndarray, decrypted: np.ndarray) -> dict[str, Any]:
     """Évalue la fidélité de reconstruction entre l'image originale et déchiffrée."""
-    orig_f = original.astype(np.float64)
-    dec_f = decrypted.astype(np.float64)
-    mse = float(np.mean((orig_f - dec_f) ** 2))
+    # L'histogramme des écarts évite de convertir toute l'image en float64.
+    ecarts = histogramme_ecarts(original, decrypted)
+    niveaux = np.arange(256, dtype=np.float64)
+    mse = float(np.sum(ecarts * niveaux**2) / original.size)
     psnr = float("inf") if mse == 0.0 else float(10.0 * np.log10((255.0**2) / mse))
-    erreur_max = float(np.max(np.abs(orig_f - dec_f)))
-    nb_diff = int(np.count_nonzero(original != decrypted))
-    taux_rec = float(np.mean(original == decrypted) * 100.0)
+    erreur_max = float(np.flatnonzero(ecarts)[-1])
+    nb_diff = int(original.size - ecarts[0])
+    taux_rec = float(ecarts[0] / original.size * 100.0)
 
     return {
         "MSE": mse,
@@ -119,12 +144,9 @@ def evaluer_reconstruction(original: np.ndarray, decrypted: np.ndarray) -> dict[
 
 def calcul_npcr_uaci(c1: np.ndarray, c2: np.ndarray) -> tuple[float, float]:
     """Calcule les indicateurs différentiels NPCR (%) et UACI (%)."""
-    if c1.shape != c2.shape:
-        raise ValueError("Les deux tableaux doivent avoir les mêmes dimensions.")
-    c1_i = c1.astype(np.int16)
-    c2_i = c2.astype(np.int16)
-    npcr = float(np.mean(c1_i != c2_i) * 100.0)
-    uaci = float(np.mean(np.abs(c1_i - c2_i) / 255.0) * 100.0)
+    ecarts = histogramme_ecarts(c1, c2)
+    npcr = float((c1.size - ecarts[0]) / c1.size * 100.0)
+    uaci = float(np.sum(ecarts * np.arange(256)) / (255.0 * c1.size) * 100.0)
     return npcr, uaci
 
 
@@ -178,7 +200,7 @@ def analyser_differentiel_detail(
             }
         )
 
-    diff_map = np.abs(encrypted_rgb.astype(np.int16) - ic_mod.astype(np.int16)).astype(np.uint8)
+    diff_map = np.maximum(encrypted_rgb, ic_mod) - np.minimum(encrypted_rgb, ic_mod)
     return pd.DataFrame(rows), diff_map, enc_mod.iv
 
 
@@ -267,7 +289,7 @@ def analyser_sensibilite_cles(
         dec_wrong, _ = dechiffrer_image(encrypted_rgb, elements=elems_mod)
 
         npcr, uaci = calcul_npcr_uaci(encrypted_rgb, enc_mod.encrypted_image)
-        err_pct = float(np.mean(dec_wrong.decrypted_image != image_rgb) * 100.0)
+        err_pct = float(np.count_nonzero(dec_wrong.decrypted_image != image_rgb) / image_rgb.size * 100.0)
 
         rows.append(
             {
@@ -279,7 +301,7 @@ def analyser_sensibilite_cles(
                 "Statut": "Reconstruction exacte" if err_pct == 0.0 else "Échec attendu",
             }
         )
-        wrong_images[param] = dec_wrong.decrypted_image
+        wrong_images[param] = apercu(dec_wrong.decrypted_image)
 
     return pd.DataFrame(rows), wrong_images
 
