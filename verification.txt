@@ -20,6 +20,7 @@ test_rsa_oaep_garde_les_cles (test_pages.Pages.test_rsa_oaep_garde_les_cles) ...
 test_affine (test_texte.ExemplesDuCours.test_affine) ... ok
 test_arithmetique (test_texte.ExemplesDuCours.test_arithmetique) ... ok
 test_cesar (test_texte.ExemplesDuCours.test_cesar) ... ok
+test_feistel_identique_au_notebook (test_texte.ExemplesDuCours.test_feistel_identique_au_notebook) ... ok
 test_hill (test_texte.ExemplesDuCours.test_hill) ... ok
 test_rsa (test_texte.ExemplesDuCours.test_rsa) ... ok
 test_vigenere (test_texte.ExemplesDuCours.test_vigenere) ... ok
@@ -37,4 +38,4 @@ test_image_trop_grande_reduite (test_toute_image.TouteImage.test_image_trop_gran
 test_rotation_telephone (test_toute_image.TouteImage.test_rotation_telephone) ... ok
 test_tailles (test_toute_image.TouteImage.test_tailles) ... ok
 
-38 tests, Python 3.11, Streamlit 1.69
+39 tests, Python 3.11, Streamlit 1.69

@@ -22,8 +22,8 @@ FICHES = {
     "Hill": ("Historique", "40 à 44", r"C = KP \bmod 26 \qquad P = K^{-1}C \bmod 26",
              "Les lettres sont chiffrées par blocs. Le déterminant de K doit être premier avec 26."),
     "Feistel": ("Pédagogique", "54 et 55", r"L_i = R_{i-1} \qquad R_i = L_{i-1} \oplus F(R_{i-1}, K_i)",
-                "Schéma à 8 tours avec une fonction F simplifiée, F(R, K) = (R ⋘ 3) ⊕ K. "
-                "Pour déchiffrer, on prend les sous-clés dans l'ordre inverse. F et les sous-clés sont un choix de ce site, pas du cours."),
+                "Blocs de 16 bits et 4 tours, avec F(R, k) = (R ⊕ k) ⋘ 3. Pour déchiffrer, on prend les sous-clés dans "
+                "l'ordre inverse. F et les sous-clés sont simplifiées, comme dans le notebook : le cours ne les fixe pas."),
     "DES": ("Obsolète", "56 à 82", r"L_i = R_{i-1} \qquad R_i = L_{i-1} \oplus f(R_{i-1}, K_i), \quad 1 \le i \le 16",
             "Blocs de 64 bits et 16 tours. La clé compte 64 bits, dont 56 utiles et 8 de parité : c'est trop court aujourd'hui."),
     "3DES": ("Obsolète", "8 et 47", r"C = E_{K_3}(D_{K_2}(E_{K_1}(P)))",
@@ -120,21 +120,29 @@ def regler_hill() -> Reglage:
 
 
 def regler_feistel() -> Reglage:
-    cle = st.text_input("Clé", "ENS Meknès")
+    cle = st.text_input("Clé", "msie", help="Seuls les 4 premiers octets servent. Une clé plus courte est répétée.")
     sous_cles = t.sous_cles_feistel(cle)
 
     def etapes(entree, sortie) -> None:
-        chiffrement = isinstance(entree, str)
-        bloc = t.pad(entree.encode("utf-8"), 8)[:8] if chiffrement else entree[:8]
-        cles = sous_cles if chiffrement else sous_cles[::-1]
-        numeros = range(1, 9) if chiffrement else range(8, 0, -1)
-        tours = t.tours_feistel(bloc, cles)
-        st.caption("Premier bloc de 8 octets, en hexadécimal. Les deux moitiés sont échangées après le dernier tour.")
-        tableau([{"Tour": "Départ", "Sous-clé": "", "F(R, K)": "", "L": tours[0][0].hex(), "R": tours[0][1].hex()}] + [
-            {"Tour": str(i + 1), "Sous-clé": f"K{n} = {cle_tour.hex()}", "F(R, K)": t.fonction_F(tours[i][1], cle_tour).hex(),
-             "L": tours[i + 1][0].hex(), "R": tours[i + 1][1].hex()}
-            for i, (n, cle_tour) in enumerate(zip(numeros, cles))
-        ])
+        bits = lambda x: format(x, "08b")
+        if isinstance(entree, str):
+            valeurs = t.tours_feistel(t.pad(entree.encode("utf-8"), 2)[:2], sous_cles)
+            indices = range(len(valeurs))
+        else:
+            valeurs = t.tours_inverses_feistel(entree[:2], sous_cles)
+            indices = range(len(valeurs) - 1, -1, -1)
+        lignes = []
+        for rang, (i, (gauche, droite)) in enumerate(zip(indices, valeurs)):
+            ligne = {"i": i, "Sous-clé": "", "F": "", "Lᵢ": bits(gauche), "Rᵢ": bits(droite)}
+            if rang:
+                numero = max(i, indices[rang - 1])  # tour parcouru, dans un sens ou dans l'autre
+                k = sous_cles[numero - 1]
+                # L'entrée de F est la moitié commune aux deux états : R(i-1) = L(i).
+                commune = gauche if isinstance(entree, str) else droite
+                ligne |= {"Sous-clé": f"k{numero} = {bits(k)}", "F": bits(t.fonction_F(commune, k))}
+            lignes.append(ligne)
+        st.caption("Premier bloc de 2 octets, en binaire.")
+        tableau(lignes)
 
     return Reglage((cle,), lambda x: t.chiffrer_feistel(x, cle), lambda x: t.dechiffrer_feistel(x, cle),
                    etapes=etapes, binaire=True)

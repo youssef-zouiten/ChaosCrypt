@@ -200,55 +200,57 @@ def _retirer_padding(donnees: bytes, taille: int) -> bytes:
         raise ValueError("Déchiffrement impossible : la clé ou le texte chiffré est incorrect.") from exc
 
 
-def xor_bits(a: bytes, b: bytes) -> bytes:
-    if len(a) != len(b):
-        raise ValueError("Les deux suites d'octets doivent avoir la même longueur.")
-    return bytes(x ^ y for x, y in zip(a, b))
+# Feistel réduit pour suivre chaque tour à la main : blocs de 16 bits, moitiés de 8 bits, 4 tours.
+# Mêmes choix que le notebook Cryptographie_Chiffrement_Dechiffrement.ipynb.
+NB_TOURS_FEISTEL = 4
 
 
-NB_TOURS_FEISTEL = 8
-
-
-def sous_cles_feistel(cle: str) -> list[bytes]:
-    """Kᵢ = quatre octets de la clé répétée, en partant de l'octet i (génération simplifiée)."""
+def sous_cles_feistel(cle: str) -> list[int]:
+    """kᵢ = (i-ème octet de la clé + i) mod 256. Une clé courte est répétée."""
     octets = cle.encode("utf-8")
     if not octets:
         raise ValueError("La clé ne peut pas être vide.")
-    return [bytes(octets[(i + j) % len(octets)] for j in range(4)) for i in range(NB_TOURS_FEISTEL)]
+    return [(octets[(i - 1) % len(octets)] + i) % 256 for i in range(1, NB_TOURS_FEISTEL + 1)]
 
 
-def fonction_F(bloc: bytes, sous_cle: bytes) -> bytes:
-    """F(R, K) = (R ⋘ 3) ⊕ K. Fonction simplifiée pour apprendre, sans S-Box : elle n'est pas sûre."""
-    r = int.from_bytes(bloc, "big")
-    rotation = ((r << 3) | (r >> 29)) & 0xFFFFFFFF
-    return xor_bits(rotation.to_bytes(4, "big"), sous_cle)
+def fonction_F(bloc: int, sous_cle: int) -> int:
+    """F(R, k) = (R ⊕ k) ⋘ 3 sur 8 bits. Fonction simplifiée pour apprendre : elle n'est pas sûre."""
+    x = bloc ^ sous_cle
+    return ((x << 3) | (x >> 5)) & 0xFF
 
 
-def tours_feistel(bloc: bytes, sous_cles: list[bytes]) -> list[tuple[bytes, bytes]]:
-    """Valeurs (Lᵢ, Rᵢ) de chaque tour, à partir de (L₀, R₀)."""
-    gauche, droite = bloc[:4], bloc[4:]
+def tours_feistel(bloc: bytes, sous_cles: list[int]) -> list[tuple[int, int]]:
+    """Valeurs (Lᵢ, Rᵢ) de (L₀, R₀) à (Lₜ, Rₜ)."""
+    gauche, droite = bloc
     etapes = [(gauche, droite)]
     for k in sous_cles:
-        gauche, droite = droite, xor_bits(gauche, fonction_F(droite, k))
+        gauche, droite = droite, gauche ^ fonction_F(droite, k)
         etapes.append((gauche, droite))
     return etapes
 
 
-def _feistel(donnees: bytes, sous_cles: list[bytes]) -> bytes:
-    resultat = b""
-    for i in range(0, len(donnees), 8):
-        gauche, droite = tours_feistel(donnees[i : i + 8], sous_cles)[-1]
-        resultat += droite + gauche  # échange final : le même schéma déchiffre avec les sous-clés inversées
-    return resultat
+def tours_inverses_feistel(bloc: bytes, sous_cles: list[int]) -> list[tuple[int, int]]:
+    """Valeurs de (Lₜ, Rₜ) à (L₀, R₀), avec les sous-clés prises dans l'ordre inverse."""
+    gauche, droite = bloc
+    etapes = [(gauche, droite)]
+    for k in reversed(sous_cles):
+        gauche, droite = droite ^ fonction_F(gauche, k), gauche
+        etapes.append((gauche, droite))
+    return etapes
+
+
+def _feistel(donnees: bytes, tours, sous_cles: list[int]) -> bytes:
+    return b"".join(bytes(tours(donnees[i : i + 2], sous_cles)[-1]) for i in range(0, len(donnees), 2))
 
 
 def chiffrer_feistel(texte: str, cle: str) -> bytes:
-    return _feistel(pad(texte.encode("utf-8"), 8), sous_cles_feistel(cle))
+    return _feistel(pad(texte.encode("utf-8"), 2), tours_feistel, sous_cles_feistel(cle))
 
 
 def dechiffrer_feistel(texte_chiffre: bytes, cle: str) -> str:
-    _verifier_blocs(texte_chiffre, 8)
-    return decoder_utf8(_retirer_padding(_feistel(texte_chiffre, sous_cles_feistel(cle)[::-1]), 8))
+    sous_cles = sous_cles_feistel(cle)
+    _verifier_blocs(texte_chiffre, 2)
+    return decoder_utf8(_retirer_padding(_feistel(texte_chiffre, tours_inverses_feistel, sous_cles), 2))
 
 
 def _verifier_blocs(donnees: bytes, taille: int) -> None:

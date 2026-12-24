@@ -36,6 +36,11 @@ class ExemplesDuCours(unittest.TestCase):
         self.assertEqual(t.chiffrer_hill("HI", [[3, 3], [2, 5]]), "TC")
         self.assertEqual(t.dechiffrer_hill("KYABCPIYAT", [[3, 4], [2, 5]]), "MASTERSIEX")
 
+    def test_feistel_identique_au_notebook(self):
+        self.assertEqual(t.chiffrer_feistel("Master SIE à Meknès", "msie").hex(),
+                         "4d42d63f49f41f0500253eb8599c4507fc32f3783c40")
+        self.assertEqual(t.chiffrer_feistel("HI", "ab").hex(), "25f86b41")
+
     def test_rsa(self):
         cles = t.generer_cles_rsa(3, 11)
         self.assertEqual(cles, {"n": 33, "phi": 20, "e": 3, "d": 7})

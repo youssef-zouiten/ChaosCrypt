@@ -30,7 +30,7 @@ Application web interactive déployant l'algorithme complet du notebook **`Proje
 - **César, affine, Vigenère** : le texte passe en majuscules sans accents. Les espaces, chiffres et signes sont conservés et ne consomment pas la clé.
 - **Hill et RSA du cours** : seules les lettres A à Z sont chiffrées. Hill complète le dernier bloc par des X.
 - **Feistel, DES, 3DES, AES, RSA-OAEP** : tout texte UTF-8, avec un résultat en Base64 ou en hexadécimal. En CBC, l'IV est placé au début du résultat.
-- La fonction F et les sous-clés de Feistel sont simplifiées pour l'apprentissage. DES, 3DES, AES et RSA-OAEP utilisent PyCryptodome.
+- La fonction F et les sous-clés de Feistel sont simplifiées pour l'apprentissage, avec les mêmes choix que le notebook de cryptographie. DES, 3DES, AES et RSA-OAEP utilisent PyCryptodome.
 - Page 38 du cours, « SALUT » avec la clé « CLEF » donne ULPZV, et non ULPAV : U (20) + F (5) = 25, soit Z.
 
 ## Vérification locale
