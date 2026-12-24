@@ -7,7 +7,13 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from numba import njit
 from scipy.stats import chi2, chisquare
+
+
+# Les orbites sont calculées par blocs : une photo de 12 Mpx demande 36 millions de
+# valeurs par carte. u, v et w ne gardent que le premier bloc, utilisé par les analyses.
+TAILLE_BLOC = 3 * 1_048_576
 
 
 @dataclass
@@ -30,9 +36,9 @@ class ChaosKey:
 class ChaosElements:
     """Éléments dérivés d'une clé pour une image de dimensions (N, M)."""
 
-    u: np.ndarray
-    v: np.ndarray
-    w: np.ndarray
+    u: np.ndarray  # premier bloc (TAILLE_BLOC valeurs au plus)
+    v: np.ndarray  # premier bloc
+    w: np.ndarray  # premier bloc
     AL: np.ndarray
     BL: np.ndarray
     CL: np.ndarray
@@ -61,20 +67,51 @@ def validate_key(key: ChaosKey) -> None:
         raise ValueError("p doit appartenir à l'intervalle ouvert ]0, 0.5[.")
 
 
+@njit
+def _orbite_logistique(curr: float, r: float, size: int) -> np.ndarray:
+    u = np.empty(size, dtype=np.float64)
+    u[0] = curr
+    for i in range(1, size):
+        curr = r * curr * (1.0 - curr)
+        u[i] = curr
+    return u
+
+
+@njit
+def _orbite_tente(curr: float, q: float, size: int) -> np.ndarray:
+    v = np.empty(size, dtype=np.float64)
+    v[0] = curr
+    for i in range(1, size):
+        if curr < q:
+            curr = curr / q
+        else:
+            curr = (1.0 - curr) / (1.0 - q)
+        v[i] = curr
+    return v
+
+
+@njit
+def _orbite_pwlcm(curr: float, p: float, size: int) -> np.ndarray:
+    w = np.empty(size, dtype=np.float64)
+    w[0] = curr
+    for i in range(1, size):
+        if 0.0 <= curr < p:
+            curr = curr / p
+        elif p <= curr < 0.5:
+            curr = (curr - p) / (0.5 - p)
+        elif 0.5 <= curr < 1.0 - p:
+            curr = (1.0 - p - curr) / (0.5 - p)
+        else:
+            curr = (1.0 - curr) / p
+        w[i] = curr
+    return w
+
+
 def logistic_map(x0: float, r: float, size: int) -> np.ndarray:
     """Génère une séquence chaotique via la carte logistique."""
     if size <= 0:
         raise ValueError("La taille de la séquence doit être strictement positive.")
-    u = np.zeros(size, dtype=np.float64)
-    u_list = [0.0] * size
-    curr = float(x0)
-    u_list[0] = curr
-    r_f = float(r)
-    for i in range(1, size):
-        curr = r_f * curr * (1.0 - curr)
-        u_list[i] = curr
-    u[:] = u_list
-    return u
+    return _orbite_logistique(float(x0), float(r), size)
 
 
 def tent_map(v0: float, size: int, q: float = 0.49) -> np.ndarray:
@@ -85,21 +122,7 @@ def tent_map(v0: float, size: int, q: float = 0.49) -> np.ndarray:
         raise ValueError("q doit appartenir à ]0, 1[.")
     if size <= 0:
         raise ValueError("La taille de la séquence doit être strictement positive.")
-
-    v = np.zeros(size, dtype=np.float64)
-    v_list = [0.0] * size
-    curr = float(v0)
-    v_list[0] = curr
-    q_f = float(q)
-    one_minus_q = 1.0 - q_f
-    for i in range(1, size):
-        if curr < q_f:
-            curr = curr / q_f
-        else:
-            curr = (1.0 - curr) / one_minus_q
-        v_list[i] = curr
-    v[:] = v_list
-    return v
+    return _orbite_tente(float(v0), float(q), size)
 
 
 def pwlcm(w0: float, p: float, size: int) -> np.ndarray:
@@ -110,26 +133,12 @@ def pwlcm(w0: float, p: float, size: int) -> np.ndarray:
         raise ValueError("p doit appartenir à ]0, 0.5[.")
     if size <= 0:
         raise ValueError("La taille de la séquence doit être strictement positive.")
+    return _orbite_pwlcm(float(w0), float(p), size)
 
-    w = np.zeros(size, dtype=np.float64)
-    w_list = [0.0] * size
-    curr = float(w0)
-    w_list[0] = curr
-    p_f = float(p)
-    half_minus_p = 0.5 - p_f
-    one_minus_p = 1.0 - p_f
-    for i in range(1, size):
-        if 0.0 <= curr < p_f:
-            curr = curr / p_f
-        elif p_f <= curr < 0.5:
-            curr = (curr - p_f) / half_minus_p
-        elif 0.5 <= curr < one_minus_p:
-            curr = (one_minus_p - curr) / half_minus_p
-        else:
-            curr = (1.0 - curr) / p_f
-        w_list[i] = curr
-    w[:] = w_list
-    return w
+
+def _octets(sequence: np.ndarray) -> np.ndarray:
+    """floor(s × 10^14) mod 256, comme dans le notebook."""
+    return (np.floor(sequence * 10**14) % 256).astype(np.uint8)
 
 
 def generer_elements(height: int, width: int, key: ChaosKey | None = None) -> ChaosElements:
@@ -144,15 +153,28 @@ def generer_elements(height: int, width: int, key: ChaosKey | None = None) -> Ch
             "L'image doit contenir au moins 86 pixels (3 * N * M >= 256) pour construire les permutations."
         )
 
-    u = logistic_map(key.x0, key.r, length)
-    v = tent_map(key.v0, length, key.q_tent)
-    w = pwlcm(key.w0, key.p, length)
+    al = np.empty(length, dtype=np.uint8)
+    bl = np.empty(length, dtype=np.uint8)
+    cl = np.empty(length, dtype=np.uint8)
+    c_ctrl = np.empty(height * width, dtype=np.uint8)
 
-    al = (np.floor(u * 10**14) % 256).astype(np.uint8)
-    bl = (np.floor(v * 10**14) % 256).astype(np.uint8)
-    cl = (np.floor(w * 10**14) % 256).astype(np.uint8)
-
-    c_ctrl = (u[: height * width] >= w[: height * width]).astype(np.uint8)
+    for debut in range(0, length, TAILLE_BLOC):
+        fin = min(debut + TAILLE_BLOC, length)
+        if debut == 0:
+            u = bloc_u = logistic_map(key.x0, key.r, fin)
+            v = bloc_v = tent_map(key.v0, fin, key.q_tent)
+            w = bloc_w = pwlcm(key.w0, key.p, fin)
+        else:
+            # Chaque orbite reprend à la dernière valeur du bloc précédent.
+            taille = fin - debut + 1
+            bloc_u = _orbite_logistique(bloc_u[-1], float(key.r), taille)[1:]
+            bloc_v = _orbite_tente(bloc_v[-1], float(key.q_tent), taille)[1:]
+            bloc_w = _orbite_pwlcm(bloc_w[-1], float(key.p), taille)[1:]
+        al[debut:fin] = _octets(bloc_u)
+        bl[debut:fin] = _octets(bloc_v)
+        cl[debut:fin] = _octets(bloc_w)
+        controle = c_ctrl[debut:fin]
+        controle[:] = bloc_u[: len(controle)] >= bloc_w[: len(controle)]
 
     p1 = np.argsort(al[:256], kind="stable").astype(np.uint8)
     p2 = np.argsort(bl[:256], kind="stable").astype(np.uint8)
@@ -210,6 +232,7 @@ def analyser_sequence(sequence: np.ndarray, nom: str) -> dict[str, Any]:
 
 def analyser_vecteur(vecteur: np.ndarray, nom: str) -> dict[str, Any]:
     """Calcule les statistiques descriptives et l'entropie d'un vecteur d'octets."""
+    vecteur = vecteur[:TAILLE_BLOC]
     histogramme = np.bincount(vecteur, minlength=256)
     probabilites = histogramme / len(vecteur)
     p_non_nulles = probabilites[probabilites > 0]
@@ -237,6 +260,7 @@ def test_chi2_vecteurs(elements: ChaosElements, alpha: float = 0.05) -> pd.DataF
     valeur_critique = float(chi2.ppf(1.0 - alpha, ddl))
     rows = []
     for vecteur, nom in zip([elements.AL, elements.BL, elements.CL], ["AL", "BL", "CL"]):
+        vecteur = vecteur[:TAILLE_BLOC]
         observes = np.bincount(vecteur, minlength=256)
         attendus = np.full(256, len(vecteur) / 256.0)
         statistique, p_value = chisquare(observes, f_exp=attendus)

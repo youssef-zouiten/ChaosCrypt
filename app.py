@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+from src import interface as ui
+from src.imports import lire_cle
 import math
 import secrets
-from typing import Any
+from typing import Any, Callable
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -35,11 +38,18 @@ from src.metrics import (
     calcul_npcr_uaci,
     evaluer_reconstruction,
 )
-from src.samples import SAMPLE_NAMES, generate_sample_image, image_to_png_bytes, load_image_rgb
+from src.samples import (
+    EXTENSIONS,
+    SAMPLE_NAMES,
+    apercu,
+    generate_sample_image,
+    image_to_png_bytes,
+    load_image_rgb,
+)
 
 st.set_page_config(
-    page_title="Projet 8 · Chiffrement Chaotique RGB",
-    page_icon="🔐",
+    page_title="PixelLab · Projet 8",
+    page_icon=":material/layers:",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -53,11 +63,27 @@ def init_session_state() -> None:
         st.session_state.key_params = DEFAULT_KEY.to_dict()
 
 
+def importer_cle():
+    fichier = st.session_state.key_json_upload
+    if fichier is None:
+        return
+    try:
+        params = lire_cle(fichier.getvalue()).to_dict()
+    except (ValueError, OverflowError, RecursionError) as err:
+        st.session_state.message_import = f"Import refusé. {err}"
+        return
+    st.session_state.key_params = params
+    for k, v in params.items():
+        st.session_state[f"input_{k}"] = repr(v)
+    st.session_state.message_import = "Les six paramètres ont été importés."
+
+
 def parse_float_input(label: str, key_name: str, value: float, help_text: str) -> float:
     """Champ texte haute précision pour préserver les 14+ décimales float64."""
-    raw = st.sidebar.text_input(
+    if st.session_state.get(f"input_{key_name}") is None:
+        st.session_state[f"input_{key_name}"] = repr(value)
+    raw = st.text_input(
         label,
-        value=repr(value),
         key=f"input_{key_name}",
         help=help_text,
     )
@@ -65,50 +91,52 @@ def parse_float_input(label: str, key_name: str, value: float, help_text: str) -
         return float(raw.strip())
     except ValueError:
         st.sidebar.error(f"Valeur invalide pour {key_name}.")
-        return value
+        st.stop()
 
 
-def render_sidebar() -> tuple[np.ndarray, str, ChaosKey]:
+def render_sidebar() -> tuple[np.ndarray | None, str, ChaosKey]:
     """Affiche la barre latérale de configuration (image + clé secrète)."""
-    st.sidebar.title("⚙️ Configuration")
+    with st.sidebar:
+        ui.brand()
+        mode = st.radio("Origine de l’image", ["Importer", "Exemple"], horizontal=True, label_visibility="collapsed")
 
-    st.sidebar.subheader("1. Image source")
-    mode = st.sidebar.radio(
-        "Origine de l'image",
-        ["Image de démonstration", "Importer une image"],
-        horizontal=True,
-    )
-
-    image_rgb: np.ndarray
+    image_rgb: np.ndarray | None
     image_name: str
-    if mode == "Importer une image":
+    if mode == "Importer":
         uploaded = st.sidebar.file_uploader(
-            "Choisir une image (PNG, JPG, BMP, TIFF)",
-            type=["png", "jpg", "jpeg", "bmp", "tif", "tiff"],
+            "Choisir n’importe quelle image",
+            type=EXTENSIONS,
         )
         if uploaded is not None:
-            image_rgb = load_image_rgb(uploaded.getvalue())
+            try:
+                image_rgb = charger_import(uploaded)
+            except ValueError as err:
+                # La barre latérale reste affichée en entier ; main() s'arrête ensuite.
+                st.error(f"{uploaded.name} : {err}")
+                image_rgb = None
             image_name = uploaded.name
         else:
             st.sidebar.info("Aucune image importée : utilisation de la mire de démonstration.")
             image_rgb = generate_sample_image(SAMPLE_NAMES[0])
             image_name = SAMPLE_NAMES[0]
     else:
-        sample_choice = st.sidebar.selectbox("Jeu d'essai intégré", SAMPLE_NAMES)
+        sample_choice = st.sidebar.selectbox("Image de démonstration", SAMPLE_NAMES, format_func=lambda s: s.split(" (")[0], label_visibility="collapsed")
         image_rgb = generate_sample_image(sample_choice)
         image_name = sample_choice
 
     st.sidebar.divider()
-    st.sidebar.subheader("2. Clé secrète (6 paramètres)")
+    with st.sidebar:
+        st.html('<div class="label8"><b>02</b> Clé secrète</div>')
+        st.caption("Conservez les six valeurs pour déchiffrer votre image.")
 
     col_btn1, col_btn2 = st.sidebar.columns(2)
-    if col_btn1.button("↺ Défaut", use_container_width=True):
+    if col_btn1.button("↺ Défaut", width="stretch"):
         st.session_state.key_params = DEFAULT_KEY.to_dict()
         for k, v in st.session_state.key_params.items():
             st.session_state[f"input_{k}"] = repr(v)
         st.rerun()
 
-    if col_btn2.button("🎲 Aléatoire", use_container_width=True):
+    if col_btn2.button("Aléatoire", width="stretch"):
         rng = secrets.SystemRandom()
         new_key = {
             "x0": round(rng.uniform(0.05, 0.95), 14),
@@ -124,46 +152,71 @@ def render_sidebar() -> tuple[np.ndarray, str, ChaosKey]:
         st.rerun()
 
     kp = st.session_state.key_params
-    x0 = parse_float_input("x0 (Logistic) ∈ ]0, 1[", "x0", kp["x0"], "Condition initiale de la carte logistique.")
-    r = parse_float_input("r (Logistic) ∈ ]0, 4]", "r", kp["r"], "Paramètre de contrôle (régime chaotique ≈ [3.57, 4]).")
-    v0 = parse_float_input("v0 (Tent) ∈ ]0, 1[", "v0", kp["v0"], "Condition initiale de la Skew Tent Map.")
-    q_tent = parse_float_input("q_tent (Tent) ∈ ]0, 1[", "q_tent", kp["q_tent"], "Seuil d'asymétrie de la Skew Tent Map.")
-    w0 = parse_float_input("w0 (PWLCM) ∈ ]0, 1[", "w0", kp["w0"], "Condition initiale de la PWLCM.")
-    p = parse_float_input("p (PWLCM) ∈ ]0, 0.5[", "p", kp["p"], "Paramètre de contrôle de la PWLCM.")
-
+    with st.sidebar.expander("Logistique", expanded=True):
+        x0 = parse_float_input("x0 · Départ", "x0", kp["x0"], "Condition initiale de la carte logistique.  ]0, 1[")
+        r = parse_float_input("r · Contrôle", "r", kp["r"], "Paramètre de contrôle (régime chaotique ≈ [3.57, 4]).  ]0, 4]")
+    with st.sidebar.expander("Tente", expanded=False):
+        v0 = parse_float_input("v0 · Départ", "v0", kp["v0"], "Condition initiale de la Skew Tent Map.  ]0, 1[")
+        q_tent = parse_float_input("q · Seuil", "q_tent", kp["q_tent"], "Seuil d'asymétrie de la Skew Tent Map.  ]0, 1[")
+    with st.sidebar.expander("PWLCM", expanded=False):
+        w0 = parse_float_input("w0 · Départ", "w0", kp["w0"], "Condition initiale de la PWLCM.  ]0, 1[")
+        p = parse_float_input("p · Seuil", "p", kp["p"], "Paramètre de contrôle de la PWLCM.  ]0, 0.5[")
     key = ChaosKey(x0=x0, r=r, v0=v0, q_tent=q_tent, w0=w0, p=p)
     st.session_state.key_params = key.to_dict()
 
-    with st.sidebar.expander("Importer / Exporter la clé (JSON)"):
+    st.sidebar.divider()
+    with st.sidebar.expander("Clé JSON · Import et export", expanded=True):
+        st.caption("Le fichier JSON contient la clé en clair.")
         st.download_button(
-            "Télécharger clé JSON",
+            "Télécharger la clé JSON",
             data=json.dumps(key.to_dict(), indent=2),
             file_name="cle_projet8.json",
             mime="application/json",
-            use_container_width=True,
+            width="stretch",
         )
-        key_file = st.file_uploader("Charger un fichier clé .json", type=["json"], key="key_json_upload")
-        if key_file is not None:
-            try:
-                loaded = json.loads(key_file.getvalue().decode("utf-8"))
-                imported_key = ChaosKey(**{k: float(loaded[k]) for k in DEFAULT_KEY.to_dict()})
-                validate_key(imported_key)
-                st.session_state.key_params = imported_key.to_dict()
-                for k, v in st.session_state.key_params.items():
-                    st.session_state[f"input_{k}"] = repr(v)
-                st.success("Clé importée.")
-            except Exception as exc:
-                st.error(f"Fichier clé invalide : {exc}")
+        st.file_uploader("Charger une clé JSON", type=["json"], key="key_json_upload",
+                         on_change=importer_cle)
+    if "message_import" in st.session_state:
+        st.sidebar.info(st.session_state.pop("message_import"))
 
+    st.sidebar.caption("Usage pédagogique · Utilisez des images non sensibles.")
     return image_rgb, image_name, key
 
 
-@st.cache_data(show_spinner=False)
-def run_pipeline(image_bytes: bytes, shape: tuple[int, int, int], key_dict: dict[str, float]) -> dict[str, Any]:
-    """Exécute la génération chaotique, le chiffrement et le déchiffrement avec mise en cache."""
-    image_rgb = np.frombuffer(image_bytes, dtype=np.uint8).reshape(shape).copy()
-    key = ChaosKey(**key_dict)
-    elements = generer_elements(shape[0], shape[1], key)
+def charger_import(fichier) -> np.ndarray:
+    """Décode l'image importée une seule fois et signale une éventuelle réduction."""
+    memo = st.session_state.get("image_importee")
+    if memo is None or memo["id"] != fichier.file_id:
+        infos: dict[str, Any] = {}
+        image = load_image_rgb(fichier.getvalue(), infos=infos)
+        memo = {"id": fichier.file_id, "image": image, "taille_origine": infos.get("taille_origine")}
+        st.session_state.image_importee = memo
+    image = memo["image"]
+    if memo["taille_origine"]:
+        largeur, hauteur = memo["taille_origine"]
+        st.warning(
+            f"Image réduite de {hauteur} × {largeur} à {image.shape[0]} × {image.shape[1]} pour tenir dans la "
+            "mémoire du serveur. Le déchiffrement restitue exactement cette version réduite."
+        )
+    return image
+
+
+def pipeline_courant(image_rgb: np.ndarray, key: ChaosKey) -> dict[str, Any]:
+    """Relance le chiffrement seulement si l'image ou la clé a changé."""
+    empreinte = (image_rgb.shape, hashlib.sha256(image_rgb).hexdigest(), tuple(key.to_dict().values()))
+    memo = st.session_state.get("pipeline")
+    if memo is None or memo["empreinte"] != empreinte:
+        st.session_state.pop("pipeline", None)  # libère l'ancien résultat avant le calcul
+        with st.spinner("Génération des séquences chaotiques, chiffrement et déchiffrement..."):
+            memo = run_pipeline(image_rgb, key)
+        memo["empreinte"] = empreinte
+        st.session_state.pipeline = memo
+    return memo
+
+
+def run_pipeline(image_rgb: np.ndarray, key: ChaosKey) -> dict[str, Any]:
+    """Exécute la génération chaotique, le chiffrement et le déchiffrement."""
+    elements = generer_elements(image_rgb.shape[0], image_rgb.shape[1], key)
     enc_res, _ = chiffrer_image(image_rgb, key=key, elements=elements)
     dec_res, _ = dechiffrer_image(enc_res.encrypted_image, key=key, elements=elements)
     rec_metrics = evaluer_reconstruction(image_rgb, dec_res.decrypted_image)
@@ -172,6 +225,8 @@ def run_pipeline(image_bytes: bytes, shape: tuple[int, int, int], key_dict: dict
         "enc": enc_res,
         "dec": dec_res,
         "rec": rec_metrics,
+        "png_chiffre": image_to_png_bytes(enc_res.encrypted_image),
+        "png_dechiffre": image_to_png_bytes(dec_res.decrypted_image),
     }
 
 
@@ -182,27 +237,15 @@ def render_tab_encrypt(image_rgb: np.ndarray, image_name: str, pipeline: dict[st
 
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Dimensions", f"{h} × {w}")
-    m2.metric("Composantes", f"{3 * h * w:,}".replace(",", " "))
+    m2.metric("Octets RGB", f"{3 * h * w:,}".replace(",", " "))
     m3.metric("IV calculé", str(enc.iv))
-    m4.metric("Temps de chiffrement", f"{enc.elapsed_ms:.1f} ms")
+    m4.metric("Chiffrement", f"{enc.elapsed_ms:.1f} ms")
 
+    ui.pair(image_rgb, enc.encrypted_image, image_name)
     c1, c2 = st.columns(2)
-    with c1:
-        st.image(image_rgb, caption=f"Image originale ({image_name})", use_container_width=True)
-    with c2:
-        st.image(enc.encrypted_image, caption="Image chiffrée", use_container_width=True)
-        st.download_button(
-            "⬇️ Télécharger l'image chiffrée (PNG sans perte)",
-            data=image_to_png_bytes(enc.encrypted_image),
-            file_name="image_chiffree.png",
-            mime="image/png",
-            use_container_width=True,
-        )
-
-    st.info(
-        "Toujours sauvegarder l'image chiffrée en **PNG** (compression sans perte). "
-        "Une compression avec perte (JPEG) altère les octets chiffrés et empêche la reconstruction exacte."
-    )
+    c1.caption("Gardez le PNG intact. Une conversion en JPEG peut empêcher la restitution exacte.")
+    c2.download_button("Télécharger le PNG chiffré", pipeline["png_chiffre"],
+                       "image_chiffree.png", "image/png", type="primary", width="stretch")
 
 
 def render_tab_decrypt(key: ChaosKey, pipeline: dict[str, Any]) -> None:
@@ -222,22 +265,13 @@ def render_tab_decrypt(key: ChaosKey, pipeline: dict[str, Any]) -> None:
 
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("IV recalculé", str(dec.iv_recomputed))
-        m2.metric("Temps de déchiffrement", f"{dec.elapsed_ms:.1f} ms")
+        m2.metric("Déchiffrement", f"{dec.elapsed_ms:.1f} ms")
         m3.metric("MSE / PSNR", f"{rec['MSE']:.1f} / {psnr_str}")
         m4.metric("Reconstruction", f"{rec['Reconstruction (%)']:.2f} %")
 
-        c1, c2 = st.columns(2)
-        with c1:
-            st.image(enc.encrypted_image, caption="Image chiffrée (entrée)", use_container_width=True)
-        with c2:
-            st.image(dec.decrypted_image, caption="Image déchiffrée (sortie)", use_container_width=True)
-            st.download_button(
-                "⬇️ Télécharger l'image déchiffrée (PNG)",
-                data=image_to_png_bytes(dec.decrypted_image),
-                file_name="image_dechiffree.png",
-                mime="image/png",
-                use_container_width=True,
-            )
+        ui.pair(enc.encrypted_image, dec.decrypted_image, "Session en cours", True)
+        st.download_button("Télécharger le PNG déchiffré", pipeline["png_dechiffre"],
+                           "image_dechiffree.png", "image/png", type="primary")
     else:
         st.write(
             "Importez une image chiffrée au format **PNG** ; le déchiffrement utilise "
@@ -246,29 +280,33 @@ def render_tab_decrypt(key: ChaosKey, pipeline: dict[str, Any]) -> None:
         up_cipher = st.file_uploader("Image chiffrée (.png)", type=["png"], key="independent_dec_upload")
         if up_cipher is not None:
             try:
-                cipher_arr = load_image_rgb(up_cipher.getvalue())
-                dec_ind, _ = dechiffrer_image(cipher_arr, key=key)
+                cipher_arr = load_image_rgb(up_cipher.getvalue(), cipher=True)
+                # Mêmes dimensions et même clé : les séquences déjà calculées conviennent.
+                meme_taille = cipher_arr.shape == pipeline["enc"].encrypted_image.shape
+                dec_ind, _ = dechiffrer_image(
+                    cipher_arr, key=key, elements=pipeline["elements"] if meme_taille else None
+                )
             except ValueError as err:
                 st.error(f"Impossible de déchiffrer l'image : {err}")
             else:
                 m1, m2, m3 = st.columns(3)
                 m1.metric("Dimensions", f"{cipher_arr.shape[0]} × {cipher_arr.shape[1]}")
                 m2.metric("IV recalculé", str(dec_ind.iv_recomputed))
-                m3.metric("Temps de déchiffrement", f"{dec_ind.elapsed_ms:.1f} ms")
+                m3.metric("Déchiffrement", f"{dec_ind.elapsed_ms:.1f} ms")
 
                 col_a, col_b = st.columns(2)
-                col_a.image(cipher_arr, caption="Image chiffrée importée", use_container_width=True)
+                col_a.image(apercu(cipher_arr), caption="Image chiffrée importée", width="stretch")
                 col_b.image(
-                    dec_ind.decrypted_image,
+                    apercu(dec_ind.decrypted_image),
                     caption="Image déchiffrée",
-                    use_container_width=True,
+                    width="stretch",
                 )
                 col_b.download_button(
-                    "⬇️ Télécharger l'image déchiffrée (PNG)",
+                    "Télécharger l'image déchiffrée (PNG)",
                     data=image_to_png_bytes(dec_ind.decrypted_image),
                     file_name="resultat_dechiffre.png",
                     mime="image/png",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
 
@@ -282,7 +320,9 @@ def render_tab_chaos(elements: ChaosElements) -> None:
             analyser_sequence(elements.w, "PWLCM (w)"),
         ]
     )
-    st.dataframe(df_seq.round(6), use_container_width=True, hide_index=True)
+    st.dataframe(df_seq.round(6), width="stretch", hide_index=True)
+    if len(elements.AL) > len(elements.u):
+        st.caption(f"Grande image : analyses de cet onglet limitées aux {len(elements.u):,} premières valeurs.".replace(",", " "))
 
     n_plot = min(1000, len(elements.u))
     fig, axes = plt.subplots(2, 3, figsize=(15, 7))
@@ -319,9 +359,9 @@ def render_tab_chaos(elements: ChaosElements) -> None:
             analyser_vecteur(elements.CL, "CL"),
         ]
     )
-    c_left.dataframe(df_vec.round(6), use_container_width=True, hide_index=True)
+    c_left.dataframe(df_vec.round(6), width="stretch", hide_index=True)
     df_chi2 = test_chi2_vecteurs(elements)
-    c_right.dataframe(df_chi2.round(6), use_container_width=True, hide_index=True)
+    c_right.dataframe(df_chi2.round(6), width="stretch", hide_index=True)
 
     st.caption(
         f"Vecteur de contrôle C : {len(elements.C)} éléments · "
@@ -360,7 +400,7 @@ def render_tab_stats(image_rgb: np.ndarray, encrypted_rgb: np.ndarray) -> None:
     """Onglet 3 : Entropie de Shannon, histogrammes RGB et corrélations H/V/D."""
     st.subheader("Entropie de Shannon par canal RGB")
     df_ent = analyser_entropie_rgb(image_rgb, encrypted_rgb)
-    st.dataframe(df_ent.round(6), use_container_width=True, hide_index=True)
+    st.dataframe(df_ent.round(6), width="stretch", hide_index=True)
 
     st.subheader("Comparaison des histogrammes RGB")
     fig_h, axes_h = plt.subplots(2, 3, figsize=(15, 7))
@@ -368,7 +408,7 @@ def render_tab_stats(image_rgb: np.ndarray, encrypted_rgb: np.ndarray) -> None:
     for row, (titre, img) in enumerate([("Originale", image_rgb), ("Chiffrée", encrypted_rgb)]):
         for col, (nom_c, color) in enumerate(zip(CANAUX, colors)):
             ax = axes_h[row, col]
-            ax.hist(img[:, :, col].ravel(), bins=256, range=(0, 256), color=color, alpha=0.85)
+            ax.bar(np.arange(256) + 0.5, np.bincount(img[:, :, col].ravel(), minlength=256), width=1, color=color, alpha=0.85)
             ax.axhline(img.shape[0] * img.shape[1] / 256.0, color="white", linestyle="--", linewidth=1)
             ax.set_title(f"{titre} - Canal {nom_c}")
             ax.set_xlim(0, 255)
@@ -379,7 +419,7 @@ def render_tab_stats(image_rgb: np.ndarray, encrypted_rgb: np.ndarray) -> None:
 
     st.subheader("Corrélation entre pixels adjacents (3000 paires par série)")
     df_corr, samples_plot = analyser_correlations(image_rgb, encrypted_rgb)
-    st.dataframe(df_corr.round(6), use_container_width=True, hide_index=True)
+    st.dataframe(df_corr.round(6), width="stretch", hide_index=True)
 
     direction_plot = st.selectbox("Nuages de points par direction", DIRECTIONS)
     fig_c, axes_c = plt.subplots(2, 3, figsize=(15, 7))
@@ -431,13 +471,13 @@ def render_tab_differential(
     )
 
     c_tab, c_img = st.columns([2, 1])
-    c_tab.dataframe(df_diff.round(6), use_container_width=True, hide_index=True)
+    c_tab.dataframe(df_diff.round(6), width="stretch", hide_index=True)
     c_tab.caption("Références théoriques : NPCR ≈ 99.609375 % · UACI ≈ 33.463542 %.")
-    c_img.image(diff_map, caption="Carte des différences absolues |C1 - C2|", use_container_width=True)
+    c_img.image(apercu(diff_map), caption="Carte des différences absolues |C1 - C2|", width="stretch")
 
     with st.expander("Comparaison par position (Premier pixel / Pixel central / Dernier pixel)"):
         df_pos = analyser_positions_differentielles(image_rgb, encrypted_rgb, elements)
-        st.dataframe(df_pos.round(6), use_container_width=True, hide_index=True)
+        st.dataframe(df_pos.round(6), width="stretch", hide_index=True)
 
     st.divider()
     st.subheader("Sensibilité aux paramètres de la clé")
@@ -448,10 +488,10 @@ def render_tab_differential(
         delta_val = 1e-14
         st.warning("Valeur δ invalide, utilisation de 1e-14.")
 
-    if st.button("🧪 Lancer l'analyse de sensibilité sur les 6 paramètres"):
+    if st.button("Lancer l'analyse de sensibilité sur les 6 paramètres"):
         with st.spinner("Calcul des déchiffrements avec clés perturbées..."):
             df_sens, wrong_imgs = analyser_sensibilite_cles(image_rgb, encrypted_rgb, key, delta=delta_val)
-        st.dataframe(df_sens, use_container_width=True, hide_index=True)
+        st.dataframe(df_sens, width="stretch", hide_index=True)
 
         if wrong_imgs:
             cols = st.columns(min(3, len(wrong_imgs)))
@@ -459,13 +499,13 @@ def render_tab_differential(
                 cols[idx % len(cols)].image(
                     wrong_img,
                     caption=f"Mauvaise clé : {param_name} (+δ)",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
     st.divider()
     st.subheader("Espace des clés nominal (résolution 10⁻¹⁴)")
     df_ks = analyser_espace_cles(precision_exp=14)
-    st.dataframe(df_ks.round(3), use_container_width=True, hide_index=True)
+    st.dataframe(df_ks.round(3), width="stretch", hide_index=True)
 
 
 def render_tab_batch_and_limits(key: ChaosKey) -> None:
@@ -473,24 +513,29 @@ def render_tab_batch_and_limits(key: ChaosKey) -> None:
     st.subheader("Validation expérimentale multi-images")
     uploaded_many = st.file_uploader(
         "Importer plusieurs images pour le tableau comparatif (ex: Lena, Baboon, Peppers, Couple, Female)",
-        type=["png", "jpg", "jpeg", "bmp", "tif", "tiff"],
+        type=EXTENSIONS,
         accept_multiple_files=True,
         key="batch_upload",
     )
 
     use_builtin = st.checkbox("Utiliser les 3 images de démonstration intégrées si aucun fichier n'est importé", value=True)
 
-    items: list[tuple[str, np.ndarray]] = []
+    items: list[tuple[str, Callable[[], np.ndarray]]] = []
     if uploaded_many:
-        for f in uploaded_many:
-            items.append((f.name, load_image_rgb(f.getvalue())))
+        # Décodage au moment du calcul : une seule image en mémoire à la fois.
+        items = [(f.name, lambda f=f: load_image_rgb(f.getvalue())) for f in uploaded_many]
     elif use_builtin:
-        items = [(name, generate_sample_image(name)) for name in SAMPLE_NAMES]
+        items = [(name, lambda name=name: generate_sample_image(name)) for name in SAMPLE_NAMES]
 
-    if items and st.button("▶️ Exécuter le benchmark multi-images"):
+    if items and st.button("Exécuter le benchmark multi-images"):
         rows = []
         progress = st.progress(0)
-        for idx, (name, img) in enumerate(items):
+        for idx, (name, charger) in enumerate(items):
+            try:
+                img = charger()
+            except ValueError as err:
+                st.warning(f"{name} : {err}")
+                continue
             enc_res, elems = chiffrer_image(img, key=key)
             dec_res, _ = dechiffrer_image(enc_res.encrypted_image, key=key, elements=elems)
             rec = evaluer_reconstruction(img, dec_res.decrypted_image)
@@ -521,23 +566,26 @@ def render_tab_batch_and_limits(key: ChaosKey) -> None:
             )
             progress.progress((idx + 1) / len(items))
 
+        progress.empty()
+        if not rows:
+            return
         df_batch = pd.DataFrame(rows)
-        st.dataframe(df_batch.round(6), use_container_width=True, hide_index=True)
+        st.dataframe(df_batch.round(6), width="stretch", hide_index=True)
 
         c_dl1, c_dl2 = st.columns(2)
         c_dl1.download_button(
-            "⬇️ Exporter le benchmark (CSV)",
+            "Exporter le benchmark (CSV)",
             data=df_batch.to_csv(index=False).encode("utf-8"),
             file_name="benchmark_projet8.csv",
             mime="text/csv",
-            use_container_width=True,
+            width="stretch",
         )
         c_dl2.download_button(
-            "⬇️ Exporter le benchmark (JSON)",
+            "Exporter le benchmark (JSON)",
             data=df_batch.to_json(orient="records", indent=2).encode("utf-8"),
             file_name="benchmark_projet8.json",
             mime="application/json",
-            use_container_width=True,
+            width="stretch",
         )
 
     st.divider()
@@ -555,13 +603,11 @@ def render_tab_batch_and_limits(key: ChaosKey) -> None:
 
 def main() -> None:
     init_session_state()
-    st.title("🔐 Projet 8 · Chiffrement d'Images RGB par Cartes Chaotiques")
-    st.caption(
-        "Déploiement interactif du notebook Projet 8 : Logistic Map, Skew Tent Map (q=0.49), PWLCM, "
-        "permutations bijectives, S-Box dynamiques, diffusion chaînée avec IV et évaluation statistique."
-    )
-
+    ui.theme()
+    ui.header()
     image_rgb, image_name, key = render_sidebar()
+    if image_rgb is None:
+        st.stop()
 
     try:
         validate_key(key)
@@ -573,38 +619,34 @@ def main() -> None:
         st.error("L'image doit contenir au moins 86 pixels (3 × N × M ≥ 256).")
         st.stop()
 
-    with st.spinner("Génération des séquences chaotiques, chiffrement et déchiffrement..."):
-        pipeline = run_pipeline(image_rgb.tobytes(), image_rgb.shape, key.to_dict())
+    pipeline = pipeline_courant(image_rgb, key)
 
-    tabs = st.tabs(
-        [
-            "🔐 Chiffrement",
-            "🔓 Déchiffrement",
-            "🌀 Cartes Chaotiques & S-Box",
-            "📊 Analyse Statistique",
-            "⚡ Différentiel & Sensibilité",
-            "📚 Multi-Images & Limites",
-        ]
-    )
+    tabs = st.tabs(["Chiffrer", "Déchiffrer", "Cartes et S-Box", "Statistiques", "Sensibilité", "Multi-images"], on_change="rerun")
 
-    with tabs[0]:
-        render_tab_encrypt(image_rgb, image_name, pipeline)
-    with tabs[1]:
-        render_tab_decrypt(key, pipeline)
-    with tabs[2]:
-        render_tab_chaos(pipeline["elements"])
-    with tabs[3]:
-        render_tab_stats(image_rgb, pipeline["enc"].encrypted_image)
-    with tabs[4]:
-        render_tab_differential(
-            image_rgb,
-            pipeline["enc"].encrypted_image,
-            pipeline["enc"].iv,
-            pipeline["elements"],
-            key,
-        )
-    with tabs[5]:
-        render_tab_batch_and_limits(key)
+    if tabs[0].open:
+        with tabs[0]:
+            render_tab_encrypt(image_rgb, image_name, pipeline)
+    if tabs[1].open:
+        with tabs[1]:
+            render_tab_decrypt(key, pipeline)
+    if tabs[2].open:
+        with tabs[2]:
+            render_tab_chaos(pipeline["elements"])
+    if tabs[3].open:
+        with tabs[3]:
+            render_tab_stats(image_rgb, pipeline["enc"].encrypted_image)
+    if tabs[4].open:
+        with tabs[4]:
+            render_tab_differential(
+                image_rgb,
+                pipeline["enc"].encrypted_image,
+                pipeline["enc"].iv,
+                pipeline["elements"],
+                key,
+            )
+    if tabs[5].open:
+        with tabs[5]:
+            render_tab_batch_and_limits(key)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,16 @@
-# Projet 8 — Chiffrement d'Images RGB par Cartes Chaotiques (Déploiement Streamlit)
+# PixelLab — Projet 8
 
-Application web interactive déployant l'algorithme complet du notebook **`Projet8 (10).ipynb`** :
+L’interface regroupe les paramètres par carte et affiche les résultats de l’onglet sélectionné. Cette version a été testée sous Python 3.11 et 3.12 avec Streamlit 1.69. Les téléchargements PNG des onglets Chiffrer et Déchiffrer ont été vérifiés avec la mire chromatique.
+
+Dans CMD, à la racine du projet, exécuter les deux commandes suivantes.
+
+```cmd
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+
+Application web interactive déployant l'algorithme complet du notebook **`Projet8_corrige.ipynb`** :
 
 - **Trois cartes chaotiques** : Logistic Map, Skew Tent Map ($q = 0.49$) et PWLCM.
 - **Permutations bijectives** (`P1`, `P2`) et **matrices S-Box dynamiques** (`SB1`, `SB2`, $256 \times 256$).
@@ -10,11 +20,34 @@ Application web interactive déployant l'algorithme complet du notebook **`Proje
 
 ---
 
+## Vérification locale
+
+Le fichier `verification.txt` consigne les 20 tests exécutés. Pour les reproduire depuis la racine du dossier après installation :
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Les tests comparent le chiffré, octet par octet, à une transcription directe des boucles du notebook. La construction Docker et la publication distante restent à vérifier.
+
+### Images acceptées
+
+- **Formats** : PNG, JPEG (photos de téléphone comprises), WebP, BMP, GIF (première image), TIFF, AVIF et HEIC. Toute image est convertie en RGB 8 bits, et la rotation EXIF des photos est appliquée.
+- **Taille minimale** : 86 pixels, imposée par l'algorithme (3 × N × M ≥ 256).
+- **Grandes images** : jusqu'à 8,3 millions de pixels (4K), l'image est chiffrée telle quelle. Au-delà, elle est réduite avant chiffrement et le site l'indique. Le déchiffrement restitue alors exactement la version réduite. Au-delà de 120 millions de pixels, le fichier est refusé.
+- **Poids** : 100 Mo par fichier (`maxUploadSize` dans `.streamlit/config.toml`), 4 Kio par clé JSON.
+
+La variable d'environnement `PIXELLAB_MAX_PIXELS` règle le seuil de réduction selon la mémoire du serveur. Pics mesurés pour une session, tous onglets ouverts : environ 0,7 Go à 2 000 000, 0,95 Go à 8 300 000 (valeur par défaut) et 1,2 Go à 12 500 000 (photo de 12 Mpx non réduite). L'application seule occupe environ 0,35 Go.
+
+Utiliser des images non sensibles. Conserver le fichier JSON séparément du PNG chiffré. Le JSON contient les six paramètres en clair.
+
+Pour une démonstration, choisir une mire, télécharger la clé JSON et le PNG chiffré, puis ouvrir une nouvelle session. Importer la clé dans la barre latérale et charger le PNG dans l’onglet de déchiffrement indépendant.
+
 ## Structure du projet
 
 ```text
-projet8-crypto-deploy/
-├── app.py                   # Interface web Streamlit (5 onglets)
+ChaosCrypt/
+├── app.py                   # Interface web Streamlit (6 onglets)
 ├── requirements.txt         # Dépendances Python
 ├── Dockerfile               # Image Docker prête pour le cloud
 ├── .dockerignore
@@ -25,10 +58,15 @@ projet8-crypto-deploy/
 │   ├── __init__.py
 │   ├── chaos.py             # Cartes chaotiques, AL/BL/CL, C, P1/P2, S-Box, Khi-deux
 │   ├── cipher.py            # IV, chiffrement et déchiffrement RGB exact
+│   ├── imports.py           # Lecture et contrôle de la clé JSON
+│   ├── interface.py         # Thème et composants visuels
 │   ├── metrics.py           # Entropie, corrélations, NPCR/UACI, sensibilité, keyspace
-│   └── samples.py           # Images de test synthétiques et encodage PNG sans perte
+│   └── samples.py           # Import de toute image, mires et encodage PNG sans perte
 └── tests/
-    └── test_crypto.py       # Tests unitaires (réversibilité, bijectivité, métriques)
+    ├── test_crypto.py       # Réversibilité, bijectivité, métriques
+    ├── test_entrees.py      # Clé JSON et fichiers invalides
+    ├── test_metriques.py    # NPCR, UACI et MSE comparés aux formules directes
+    └── test_toute_image.py  # Formats, tailles et conformité au notebook
 ```
 
 ---
@@ -36,7 +74,7 @@ projet8-crypto-deploy/
 ## 1. Exécution en local (Windows / Linux / macOS)
 
 ### Prérequis
-- **Python 3.10+** (sur Windows, installer depuis [python.org](https://www.python.org/downloads/) ou via `winget install Python.Python.3.11`).
+- **Python 3.11+** (sur Windows, installer depuis [python.org](https://www.python.org/downloads/) ou via `winget install Python.Python.3.11`).
 
 ### Lancement
 ```bash
@@ -48,13 +86,13 @@ python -m venv .venv
 # source .venv/bin/activate
 
 # 2. Installer les dépendances
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 
 # 3. Lancer les tests unitaires
 python -m unittest discover -s tests -v
 
 # 4. Démarrer l'application Streamlit
-streamlit run app.py
+python -m streamlit run app.py
 ```
 
 L'application sera accessible sur `http://localhost:8501`.
@@ -63,18 +101,10 @@ L'application sera accessible sur `http://localhost:8501`.
 
 ## 2. Déploiement gratuit sur Streamlit Community Cloud (recommandé)
 
-1. Créez un dépôt GitHub et poussez le contenu de ce dossier (`projet8-crypto-deploy`) à la racine du dépôt :
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit - Projet 8 Streamlit deployment"
-   git branch -M main
-   git remote add origin https://github.com/<votre-utilisateur>/<votre-repo>.git
-   git push -u origin main
-   ```
-2. Rendez-vous sur [share.streamlit.io](https://share.streamlit.io/) et connectez votre compte GitHub.
-3. Cliquez sur **New app**, sélectionnez votre dépôt, la branche `main` et le fichier principal **`app.py`**.
-4. Cliquez sur **Deploy** : Streamlit installe `requirements.txt` et publie l'URL publique.
+1. Rendez-vous sur [share.streamlit.io](https://share.streamlit.io/) et connectez-vous avec GitHub.
+2. Si l'application existe déjà, elle se met à jour à chaque modification de sa branche (`main`) et réinstalle `requirements.txt` si besoin. En cas de blocage, choisissez **Reboot** dans le menu de l'application.
+3. Sinon, cliquez sur **Create app**, puis indiquez le dépôt `youssef-zouiten/ChaosCrypt`, la branche `main` et le fichier principal `app.py`, et cliquez sur **Deploy**.
+4. Si l'application dépasse la mémoire disponible, ajoutez `PIXELLAB_MAX_PIXELS = "2000000"` dans **Settings > Secrets**, puis redémarrez-la.
 
 ---
 

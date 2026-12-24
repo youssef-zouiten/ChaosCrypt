@@ -1,12 +1,12 @@
 [server]
 headless = true
-maxUploadSize = 50
-enableCORS = false
+maxUploadSize = 100
+enableCORS = true
 enableXsrfProtection = true
 
 [theme]
-base = "dark"
-primaryColor = "#2dd4bf"
-backgroundColor = "#0b1320"
-secondaryBackgroundColor = "#132033"
-textColor = "#e7f1ff"
+base = "light"
+primaryColor = "#115bd9"
+backgroundColor = "#f5f7fb"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#142440"

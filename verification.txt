@@ -1,0 +1,25 @@
+test_chaotic_maps_bounds (test_crypto.TestProjet8Crypto.test_chaotic_maps_bounds) ... ok
+test_encrypt_decrypt_exact_roundtrip (test_crypto.TestProjet8Crypto.test_encrypt_decrypt_exact_roundtrip) ... ok
+test_iv_ignores_first_pixel (test_crypto.TestProjet8Crypto.test_iv_ignores_first_pixel) ... ok
+test_key_validation (test_crypto.TestProjet8Crypto.test_key_validation) ... ok
+test_png_lossless_roundtrip (test_crypto.TestProjet8Crypto.test_png_lossless_roundtrip) ... ok
+test_sbox_bijectivity (test_crypto.TestProjet8Crypto.test_sbox_bijectivity) ... ok
+test_statistical_metrics (test_crypto.TestProjet8Crypto.test_statistical_metrics) ... ok
+test_wrong_key_fails_decryption (test_crypto.TestProjet8Crypto.test_wrong_key_fails_decryption) ... ok
+test_image_invalide (test_entrees.Entrees.test_image_invalide) ... ok
+test_json (test_entrees.Entrees.test_json) ... ok
+test_rejet_json (test_entrees.Entrees.test_rejet_json) ... ok
+test_relecture (test_entrees.Entrees.test_relecture) ... ok
+test_type (test_entrees.Entrees.test_type) ... ok
+test_formules_directes (test_metriques.Metriques.test_formules_directes) ... ok
+test_formats (test_toute_image.TouteImage.test_formats) ... ok
+test_gris_16_bits (test_toute_image.TouteImage.test_gris_16_bits) ... ok
+test_identique_au_notebook (test_toute_image.TouteImage.test_identique_au_notebook) ... ok
+test_image_trop_grande_reduite (test_toute_image.TouteImage.test_image_trop_grande_reduite) ... ok
+test_rotation_telephone (test_toute_image.TouteImage.test_rotation_telephone) ... ok
+test_tailles (test_toute_image.TouteImage.test_tailles) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 17.689s
+
+OK
