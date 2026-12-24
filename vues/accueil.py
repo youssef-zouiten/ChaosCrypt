@@ -28,7 +28,7 @@ with gauche:
 with droite:
     carte(
         "Un texte",
-        "Chiffrez et déchiffrez un message avec les méthodes du cours, de César à RSA, en suivant les calculs.",
+        "Chiffrez et déchiffrez un message avec neuf méthodes, de César à RSA, en suivant les calculs.",
         "César · Affine · Vigenère · Hill · Feistel · DES · 3DES · AES · RSA",
         "Chiffrer un texte",
         "vues/texte.py",

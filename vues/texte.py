@@ -1,4 +1,4 @@
-"""Espace Texte : chiffrement et déchiffrement avec les méthodes du cours."""
+"""Espace Texte : chiffrement et déchiffrement : César, affine, Vigenère, Hill, Feistel, DES, 3DES, AES et RSA."""
 
 from __future__ import annotations
 
@@ -13,24 +13,24 @@ from src import interface as ui
 from src import texte as t
 
 FICHES = {
-    "César": ("Historique", "28 à 30", r"C = (P + k) \bmod 26 \qquad P = (C - k) \bmod 26",
+    "César": ("Historique", r"C = (P + k) \bmod 26 \qquad P = (C - k) \bmod 26",
               "Chaque lettre est décalée de k positions. Il n'y a que 26 clés : elles se testent toutes à la main."),
-    "Affine": ("Historique", "31 à 34", r"C = (aP + b) \bmod 26 \qquad P = a^{-1}(C - b) \bmod 26",
+    "Affine": ("Historique", r"C = (aP + b) \bmod 26 \qquad P = a^{-1}(C - b) \bmod 26",
                "a doit être premier avec 26, sinon deux lettres auraient le même chiffré. Il reste 312 clés possibles."),
-    "Vigenère": ("Historique", "35 à 39", r"C_i = (P_i + K_i) \bmod 26 \qquad P_i = (C_i - K_i) \bmod 26",
+    "Vigenère": ("Historique", r"C_i = (P_i + K_i) \bmod 26 \qquad P_i = (C_i - K_i) \bmod 26",
                  "La clé est répétée : une même lettre peut donner des chiffrés différents, contrairement à César."),
-    "Hill": ("Historique", "40 à 44", r"C = KP \bmod 26 \qquad P = K^{-1}C \bmod 26",
+    "Hill": ("Historique", r"C = KP \bmod 26 \qquad P = K^{-1}C \bmod 26",
              "Les lettres sont chiffrées par blocs. Le déterminant de K doit être premier avec 26."),
-    "Feistel": ("Pédagogique", "54 et 55", r"L_i = R_{i-1} \qquad R_i = L_{i-1} \oplus F(R_{i-1}, K_i)",
+    "Feistel": ("Pédagogique", r"L_i = R_{i-1} \qquad R_i = L_{i-1} \oplus F(R_{i-1}, K_i)",
                 "Blocs de 16 bits et 4 tours, avec F(R, k) = (R ⊕ k) ⋘ 3. Pour déchiffrer, on prend les sous-clés dans "
-                "l'ordre inverse. F et les sous-clés sont simplifiées, comme dans le notebook : le cours ne les fixe pas."),
-    "DES": ("Obsolète", "56 à 82", r"L_i = R_{i-1} \qquad R_i = L_{i-1} \oplus f(R_{i-1}, K_i), \quad 1 \le i \le 16",
+                "l'ordre inverse. F et les sous-clés sont simplifiées pour suivre chaque tour à la main."),
+    "DES": ("Obsolète", r"L_i = R_{i-1} \qquad R_i = L_{i-1} \oplus f(R_{i-1}, K_i), \quad 1 \le i \le 16",
             "Blocs de 64 bits et 16 tours. La clé compte 64 bits, dont 56 utiles et 8 de parité : c'est trop court aujourd'hui."),
-    "3DES": ("Obsolète", "8 et 47", r"C = E_{K_3}(D_{K_2}(E_{K_1}(P)))",
-             "DES appliqué trois fois : chiffrement, déchiffrement, chiffrement. Le cours le cite sans le détailler."),
-    "AES": ("Moderne", "83 à 104", r"\text{SubBytes} \to \text{ShiftRows} \to \text{MixColumns} \to \text{AddRoundKey}",
+    "3DES": ("Obsolète", r"C = E_{K_3}(D_{K_2}(E_{K_1}(P)))",
+             "DES appliqué trois fois : chiffrement, déchiffrement, puis chiffrement. AES le remplace aujourd'hui."),
+    "AES": ("Moderne", r"\text{SubBytes} \to \text{ShiftRows} \to \text{MixColumns} \to \text{AddRoundKey}",
             "Blocs de 128 bits, avec 10, 12 ou 14 tours selon la clé (128, 192 ou 256 bits). C'est le standard actuel."),
-    "RSA": ("Moderne", "106 à 118", r"n = pq \qquad ed \equiv 1 \pmod{\varphi(n)} \qquad C = M^e \bmod n \qquad M = C^d \bmod n",
+    "RSA": ("Moderne", r"n = pq \qquad ed \equiv 1 \pmod{\varphi(n)} \qquad C = M^e \bmod n \qquad M = C^d \bmod n",
             "La clé publique chiffre, la clé privée déchiffre. La sécurité repose sur la difficulté de factoriser n."),
 }
 EXEMPLES = {"César": "RENDEZ VOUS DEMAIN MIDI", "Affine": "HELLO", "Vigenère": "SALUT", "Hill": "HI", "RSA": "CALCUL"}
@@ -200,7 +200,7 @@ def regler_blocs(algorithme: str) -> Reglage:
 
 
 def regler_rsa() -> Reglage:
-    if st.radio("Version", ["Exemple du cours", "RSA-OAEP"], horizontal=True) == "RSA-OAEP":
+    if st.radio("Version", ["RSA simple", "RSA-OAEP"], horizontal=True) == "RSA-OAEP":
         return regler_rsa_oaep()
     p = int(st.number_input("p · Premier nombre premier", 2, 1_000_000, 3))
     q = int(st.number_input("q · Second nombre premier", 2, 1_000_000, 11))
@@ -220,7 +220,7 @@ def regler_rsa() -> Reglage:
             lettres = t.lettres_seules(entree)
             tableau([{"Lettre": m, "M": t.ALPHABET.index(m) + 1, "C = Mᵉ mod n": c} for m, c in list(zip(lettres, sortie.split()))[:12]])
 
-    st.caption("Codage du cours : A = 01 … Z = 26, lettre par lettre. Chaque lettre a toujours le même chiffré : cette version n'est pas sûre.")
+    st.caption("Codage : A = 01 … Z = 26, lettre par lettre. Chaque lettre a toujours le même chiffré : cette version n'est pas sûre.")
     return Reglage((n, e, d), lambda x: t.chiffrer_rsa(x, (e, n)), lambda x: t.dechiffrer_rsa(x, (d, n)),
                    t.lettres_seules, etapes)
 
@@ -304,7 +304,7 @@ def reprendre(texte: str, sens: str) -> None:
 
 
 def main() -> None:
-    ui.header("Chiffrement de texte", "Les méthodes du cours, de César à RSA")
+    ui.header("Chiffrement de texte", "Neuf méthodes, de César à RSA")
     erreur = reglage = None
     with st.sidebar:
         ui.brand("Méthode")
@@ -318,9 +318,9 @@ def main() -> None:
             erreur = str(err)
         st.caption("Usage pédagogique · N'utilisez pas de texte confidentiel.")
 
-    statut, pages, formule, resume = FICHES[methode]
+    statut, formule, resume = FICHES[methode]
     with st.container(border=True):
-        st.markdown(f"**{methode}** · {statut} · cours, pages {pages}")
+        ui.titre_fiche(methode, statut)
         st.latex(formule)
         st.caption(resume)
 

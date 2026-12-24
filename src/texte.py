@@ -1,7 +1,6 @@
-"""Méthodes de chiffrement de texte du cours « Cryptographie et sécurité informatique » (Pr. EL KADDOUHI).
+"""Méthodes de chiffrement de texte.
 
-Les noms de fonctions suivent ceux du cahier des charges du notebook. Les méthodes classiques,
-Feistel et RSA par blocs sont écrites à la main ; DES, 3DES, AES et RSA-OAEP utilisent PyCryptodome.
+Les méthodes classiques, Feistel et RSA par blocs sont écrites à la main ; DES, 3DES, AES et RSA-OAEP utilisent PyCryptodome.
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ from Crypto.Util.Padding import pad, unpad
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
-# --- Arithmétique modulaire (cours, pages 11 à 22) ---
+# --- Arithmétique modulaire ---
 
 
 def pgcd(a: int, b: int) -> int:
@@ -105,7 +104,7 @@ def _substituer(texte: str, transformation) -> str:
     return "".join(resultat)
 
 
-# --- Cryptographie classique (cours, pages 28 à 44) ---
+# --- Cryptographie classique ---
 
 
 def _blocs(texte: str, taille: int) -> list[str]:
@@ -183,7 +182,7 @@ def dechiffrer_hill(texte_chiffre: str, matrice_cle: list[list[int]]) -> str:
     return _multiplier_blocs(texte, inverse)
 
 
-# --- Cryptographie symétrique moderne (cours, pages 46 à 104) ---
+# --- Cryptographie symétrique moderne ---
 
 
 def decoder_utf8(donnees: bytes) -> str:
@@ -201,7 +200,6 @@ def _retirer_padding(donnees: bytes, taille: int) -> bytes:
 
 
 # Feistel réduit pour suivre chaque tour à la main : blocs de 16 bits, moitiés de 8 bits, 4 tours.
-# Mêmes choix que le notebook Cryptographie_Chiffrement_Dechiffrement.ipynb.
 NB_TOURS_FEISTEL = 4
 
 
@@ -322,7 +320,7 @@ def dechiffrer_aes(texte_chiffre: bytes, cle: bytes, mode: str = "CBC") -> str:
     return _dechiffrer_blocs("AES", texte_chiffre, cle, mode)
 
 
-# --- RSA (cours, pages 108 à 118) ---
+# --- RSA ---
 
 
 def generer_cles_rsa(p: int, q: int, e: int | None = None) -> dict[str, int]:
@@ -343,7 +341,7 @@ def generer_cles_rsa(p: int, q: int, e: int | None = None) -> dict[str, int]:
 
 
 def chiffrer_rsa(texte: str, cle_publique: tuple[int, int]) -> str:
-    """Code A=01 … Z=26 comme le cours, puis C = Mᵉ mod n pour chaque lettre."""
+    """Code A=01 … Z=26, puis C = Mᵉ mod n pour chaque lettre."""
     e, n = cle_publique
     largeur = max(2, len(str(n - 1)))
     return " ".join(str(pow(ALPHABET.index(c) + 1, e, n)).zfill(largeur) for c in lettres_seules(texte))

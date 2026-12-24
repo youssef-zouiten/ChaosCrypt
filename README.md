@@ -3,7 +3,7 @@
 La page d'accueil mène à deux espaces séparés :
 
 - **Image** (`/image`) : chiffrement d'images RGB par cartes chaotiques.
-- **Texte** (`/texte`) : César, affine, Vigenère, Hill, Feistel, DES, 3DES, AES et RSA, d'après le cours du Pr. EL KADDOUHI.
+- **Texte** (`/texte`) : César, affine, Vigenère, Hill, Feistel, DES, 3DES, AES et RSA.
 
 L’interface regroupe les paramètres par carte et affiche les résultats de l’onglet sélectionné. Cette version a été testée sous Python 3.11 et 3.12 avec Streamlit 1.69. Les téléchargements PNG des onglets Chiffrer et Déchiffrer ont été vérifiés avec la mire chromatique.
 
@@ -28,10 +28,9 @@ Application web interactive déployant l'algorithme complet du notebook **`Proje
 ## Espace Texte
 
 - **César, affine, Vigenère** : le texte passe en majuscules sans accents. Les espaces, chiffres et signes sont conservés et ne consomment pas la clé.
-- **Hill et RSA du cours** : seules les lettres A à Z sont chiffrées. Hill complète le dernier bloc par des X.
+- **Hill et RSA simple** : seules les lettres A à Z sont chiffrées. Hill complète le dernier bloc par des X.
 - **Feistel, DES, 3DES, AES, RSA-OAEP** : tout texte UTF-8, avec un résultat en Base64 ou en hexadécimal. En CBC, l'IV est placé au début du résultat.
-- La fonction F et les sous-clés de Feistel sont simplifiées pour l'apprentissage, avec les mêmes choix que le notebook de cryptographie. DES, 3DES, AES et RSA-OAEP utilisent PyCryptodome.
-- Page 38 du cours, « SALUT » avec la clé « CLEF » donne ULPZV, et non ULPAV : U (20) + F (5) = 25, soit Z.
+- La fonction F et les sous-clés de Feistel sont simplifiées pour l'apprentissage. DES, 3DES, AES et RSA-OAEP utilisent PyCryptodome.
 
 ## Vérification locale
 
@@ -85,7 +84,7 @@ ChaosCrypt/
     ├── test_entrees.py      # Clé JSON et fichiers invalides
     ├── test_metriques.py    # NPCR, UACI et MSE comparés aux formules directes
     ├── test_toute_image.py  # Formats, tailles et conformité au notebook
-    ├── test_texte.py        # Exemples du cours, vecteurs de référence, réversibilité
+    ├── test_texte.py        # Exemples connus, vecteurs de référence, réversibilité
     └── test_pages.py        # Parcours des pages
 ```
 

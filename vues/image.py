@@ -606,7 +606,7 @@ def render_tab_batch_and_limits(key: ChaosKey) -> None:
         )
 
     st.divider()
-    st.subheader("Discussion et limites scientifiques (Partie 10 du notebook)")
+    st.subheader("Limites de la méthode")
     st.markdown(
         """
 - **Précision numérique finie (`float64`)** : les orbites chaotiques en virgule flottante peuvent présenter des cycles périodiques ou une dégénérescence réduisant l'espace effectif des clés.
