@@ -1,9 +1,11 @@
-# PixelLab — Projet 8
+# ChaosCrypt
+
+**Plateforme interactive de chiffrement d'images et de textes** (Projet 8)
 
 La page d'accueil mène à deux espaces séparés :
 
 - **Image** (`/image`) : chiffrement d'images RGB par cartes chaotiques.
-- **Texte** (`/texte`) : César, affine, Vigenère, Hill, Feistel, DES, 3DES, AES et RSA, d'après le cours du Pr. EL KADDOUHI.
+- **Texte** (`/texte`) : César, affine, Vigenère, Hill, Feistel, DES, 3DES, AES et RSA.
 
 L’interface regroupe les paramètres par carte et affiche les résultats de l’onglet sélectionné. Cette version a été testée sous Python 3.11 et 3.12 avec Streamlit 1.69. Les téléchargements PNG des onglets Chiffrer et Déchiffrer ont été vérifiés avec la mire chromatique.
 
@@ -28,10 +30,9 @@ Application web interactive déployant l'algorithme complet du notebook **`Proje
 ## Espace Texte
 
 - **César, affine, Vigenère** : le texte passe en majuscules sans accents. Les espaces, chiffres et signes sont conservés et ne consomment pas la clé.
-- **Hill et RSA du cours** : seules les lettres A à Z sont chiffrées. Hill complète le dernier bloc par des X.
+- **Hill et RSA simple** : seules les lettres A à Z sont chiffrées. Hill complète le dernier bloc par des X.
 - **Feistel, DES, 3DES, AES, RSA-OAEP** : tout texte UTF-8, avec un résultat en Base64 ou en hexadécimal. En CBC, l'IV est placé au début du résultat.
-- La fonction F et les sous-clés de Feistel sont simplifiées pour l'apprentissage, avec les mêmes choix que le notebook de cryptographie. DES, 3DES, AES et RSA-OAEP utilisent PyCryptodome.
-- Page 38 du cours, « SALUT » avec la clé « CLEF » donne ULPZV, et non ULPAV : U (20) + F (5) = 25, soit Z.
+- La fonction F et les sous-clés de Feistel sont simplifiées pour l'apprentissage. DES, 3DES, AES et RSA-OAEP utilisent PyCryptodome.
 
 ## Vérification locale
 
@@ -50,7 +51,7 @@ Les tests comparent le chiffré, octet par octet, à une transcription directe d
 - **Grandes images** : jusqu'à 8,3 millions de pixels (4K), l'image est chiffrée telle quelle. Au-delà, elle est réduite avant chiffrement et le site l'indique. Le déchiffrement restitue alors exactement la version réduite. Au-delà de 120 millions de pixels, le fichier est refusé.
 - **Poids** : 100 Mo par fichier (`maxUploadSize` dans `.streamlit/config.toml`), 4 Kio par clé JSON.
 
-La variable d'environnement `PIXELLAB_MAX_PIXELS` règle le seuil de réduction selon la mémoire du serveur. Pics mesurés pour une session, tous onglets ouverts : environ 0,7 Go à 2 000 000, 0,95 Go à 8 300 000 (valeur par défaut) et 1,2 Go à 12 500 000 (photo de 12 Mpx non réduite). L'application seule occupe environ 0,35 Go.
+La variable d'environnement `CHAOSCRYPT_MAX_PIXELS` règle le seuil de réduction selon la mémoire du serveur. Pics mesurés pour une session, tous onglets ouverts : environ 0,7 Go à 2 000 000, 0,95 Go à 8 300 000 (valeur par défaut) et 1,2 Go à 12 500 000 (photo de 12 Mpx non réduite). L'application seule occupe environ 0,35 Go. Le serveur garde au plus deux résultats d'image à la fois : avec cinq visiteurs ayant chacun chiffré une image de 8,25 millions de pixels, il occupe environ 1,1 Go, contre 1,9 Go sans cette limite.
 
 Utiliser des images non sensibles. Conserver le fichier JSON séparément du PNG chiffré. Le JSON contient les six paramètres en clair.
 
@@ -85,7 +86,7 @@ ChaosCrypt/
     ├── test_entrees.py      # Clé JSON et fichiers invalides
     ├── test_metriques.py    # NPCR, UACI et MSE comparés aux formules directes
     ├── test_toute_image.py  # Formats, tailles et conformité au notebook
-    ├── test_texte.py        # Exemples du cours, vecteurs de référence, réversibilité
+    ├── test_texte.py        # Exemples connus, vecteurs de référence, réversibilité
     └── test_pages.py        # Parcours des pages
 ```
 
@@ -124,7 +125,7 @@ L'application sera accessible sur `http://localhost:8501`.
 1. Rendez-vous sur [share.streamlit.io](https://share.streamlit.io/) et connectez-vous avec GitHub.
 2. Si l'application existe déjà, elle se met à jour à chaque modification de sa branche (`main`) et réinstalle `requirements.txt` si besoin. En cas de blocage, choisissez **Reboot** dans le menu de l'application.
 3. Sinon, cliquez sur **Create app**, puis indiquez le dépôt `youssef-zouiten/ChaosCrypt`, la branche `main` et le fichier principal `app.py`, et cliquez sur **Deploy**.
-4. Si l'application dépasse la mémoire disponible, ajoutez `PIXELLAB_MAX_PIXELS = "2000000"` dans **Settings > Secrets**, puis redémarrez-la.
+4. Si l'application dépasse la mémoire disponible, ajoutez `CHAOSCRYPT_MAX_PIXELS = "2000000"` dans **Settings > Secrets**, puis redémarrez-la.
 
 ---
 
@@ -139,8 +140,8 @@ Le `Dockerfile` fourni écoute automatiquement sur `${PORT:-8501}` :
 - Pour **Hugging Face Spaces (Docker)** : définissez `app_port: 8501` dans les métadonnées du Space (ou `ENV PORT=7860`).
 - En local avec Docker :
   ```bash
-  docker build -t projet8-crypto .
-  docker run -p 8501:8501 projet8-crypto
+  docker build -t chaoscrypt .
+  docker run -p 8501:8501 chaoscrypt
   ```
 
 ---

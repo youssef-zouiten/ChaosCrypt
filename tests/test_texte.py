@@ -1,4 +1,4 @@
-"""Méthodes de texte : exemples du cours, vecteurs de référence, réversibilité et clés refusées."""
+"""Méthodes de texte : exemples connus, vecteurs de référence, réversibilité et clés refusées."""
 
 import unittest
 
@@ -10,7 +10,7 @@ PHRASE = "L'élève à 8 h 30 : « cryptographie », cœur & sécurité ! " * 20
 CLE_3DES = b"0123456789abcdefFEDCBA98"
 
 
-class ExemplesDuCours(unittest.TestCase):
+class ExemplesConnus(unittest.TestCase):
     def test_arithmetique(self):
         self.assertEqual(t.pgcd(252, 198), 18)
         self.assertEqual(t.inverse_modulaire(17, 43), 38)
@@ -29,7 +29,7 @@ class ExemplesDuCours(unittest.TestCase):
         self.assertEqual(t.dechiffrer_affine("VLNQXKNJX", 3, 11), "MASTERSIE")
 
     def test_vigenere(self):
-        self.assertEqual(t.chiffrer_vigenere("SALUT", "CLEF"), "ULPZV")  # le cours imprime ULPAV
+        self.assertEqual(t.chiffrer_vigenere("SALUT", "CLEF"), "ULPZV")
         self.assertEqual(t.dechiffrer_vigenere("QNKXRJWLKXREMALIYAKRFX", "ENS"), "MASTERSYSTEMINTELIGENT")
 
     def test_hill(self):
@@ -51,7 +51,7 @@ class ExemplesDuCours(unittest.TestCase):
 class VecteursDeReference(unittest.TestCase):
     """PyCryptodome et l'enchaînement ECB/CBC, face à des valeurs publiées."""
 
-    def test_aes_exercice_page_99(self):
+    def test_aes_fips_197(self):
         cle = bytes.fromhex("2b7e151628aed2a6abf7158809cf4f3c")
         clair = bytes.fromhex("3243f6a8885a308d313198a2e0370734")
         self.assertEqual(AES.new(cle, AES.MODE_ECB).encrypt(clair).hex(), "3925841d02dc09fbdc118597196a0b32")

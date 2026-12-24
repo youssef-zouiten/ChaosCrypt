@@ -43,6 +43,11 @@ def theme():
     .panel8 footer{font-size:13px;color:#4b607b;margin-top:11px;overflow-wrap:anywhere}
     [data-testid=stDownloadButton] button,[data-testid=stButton] button{border-radius:9px;font-weight:600}
     .stMain [data-testid=stDownloadButton] button{min-height:44px}
+    .fiche8{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .fiche8 b{font-size:20px;letter-spacing:-.4px}
+    .fiche8 small{font:600 12px monospace;padding:5px 10px;border-radius:6px;color:#1554b7;background:#edf4ff}
+    .fiche8 .Moderne{color:#126357;background:#def7f1}
+    .fiche8 .Obsolète{color:#8a4b00;background:#fff1d6}
     .choix8{display:flex;flex-direction:column;gap:8px;min-height:130px}
     .choix8 b{font-size:22px;letter-spacing:-.5px}
     .choix8 p{margin:0;color:#4b607b;font-size:15px;line-height:1.5}
@@ -51,6 +56,10 @@ def theme():
     @media(max-width:950px){.pair8{grid-template-columns:1fr}.hero8{padding:20px}.hero8 img{opacity:.42}.hero8 div{font-size:13px}}
     @media(max-width:700px){.stMainBlockContainer{padding:4rem 14px 2rem}.stMain [data-testid=stHorizontalBlock]:has([data-testid=stMetric]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}[data-testid=stMetric]{padding:12px;min-height:80px}.hero8 h1{max-width:270px}}
     </style>""")
+
+
+def titre_fiche(nom, statut):
+    st.html(f'<div class="fiche8"><b>{escape(nom)}</b><small class="{escape(statut)}">{escape(statut)}</small></div>')
 
 
 def header(titre, sous_titre):
@@ -75,7 +84,7 @@ def brand(etape):
     st.html("""<div class="brand8"><svg width="40" height="40" viewBox="0 0 40 40">
     <path fill="#1a58cc" d="M1 27L20 17 39 27 20 37Z"/>
     <path fill="#18baa6" d="M1 20L20 10 39 20 20 30Z"/>
-    <path fill="#193a76" d="M1 13L20 3 39 13 20 23Z"/></svg><div>Pixel<span>Lab</span></div></div>""")
+    <path fill="#193a76" d="M1 13L20 3 39 13 20 23Z"/></svg><div>Chaos<span>Crypt</span></div></div>""")
     st.page_link("vues/accueil.py", label="Changer d’espace", icon=":material/arrow_back:")
     etiquette("01", etape)
 

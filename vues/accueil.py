@@ -12,11 +12,11 @@ def carte(titre: str, description: str, detail: str, bouton: str, page: str) -> 
             st.switch_page(page)
 
 
-# L'image et son résultat occupent plusieurs centaines de Mo : on les libère en quittant l'espace Image.
-for cle in ("pipeline", "image_importee"):
-    st.session_state.pop(cle, None)
+# L'image importée peut occuper 25 Mo : on la libère en quittant l'espace Image.
+st.session_state.pop("image_importee", None)
 
-ui.header("Que voulez-vous chiffrer ?", "Choisissez un espace. Vous pourrez en changer à tout moment.")
+ui.header("ChaosCrypt", "Plateforme interactive de chiffrement d’images et de textes")
+st.subheader("Que voulez-vous chiffrer ?")
 gauche, droite = st.columns(2)
 with gauche:
     carte(
@@ -29,7 +29,7 @@ with gauche:
 with droite:
     carte(
         "Un texte",
-        "Chiffrez et déchiffrez un message avec les méthodes du cours, de César à RSA, en suivant les calculs.",
+        "Chiffrez et déchiffrez un message avec neuf méthodes, de César à RSA, en suivant les calculs.",
         "César · Affine · Vigenère · Hill · Feistel · DES · 3DES · AES · RSA",
         "Chiffrer un texte",
         "vues/texte.py",

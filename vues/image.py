@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import ctypes
+import gc
 import hashlib
 import json
 from src import interface as ui
 from src.imports import lire_cle
 import math
 import secrets
+import sys
+import threading
 from typing import Any, Callable
 
 import matplotlib.pyplot as plt
@@ -163,7 +167,7 @@ def render_sidebar() -> tuple[np.ndarray | None, str, ChaosKey]:
         st.download_button(
             "Télécharger la clé JSON",
             data=json.dumps(key.to_dict(), indent=2),
-            file_name="cle_projet8.json",
+            file_name="cle_chaoscrypt.json",
             mime="application/json",
             width="stretch",
         )
@@ -194,17 +198,37 @@ def charger_import(fichier) -> np.ndarray:
     return image
 
 
+def rendre_memoire() -> None:
+    """Rend au système la mémoire libérée par les images précédentes, que Python garderait sinon."""
+    gc.collect()
+    if sys.platform == "linux":
+        try:
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except (OSError, AttributeError):  # système sans glibc
+            pass
+
+
+@st.cache_resource
+def verrou_calcul() -> threading.Lock:
+    return threading.Lock()
+
+
+# Le résultat d'une grande image pèse environ 300 Mo. Le serveur n'en garde que deux, tous visiteurs
+# confondus : au-delà, le plus ancien est oublié, puis recalculé si son visiteur revient.
+@st.cache_resource(max_entries=2, ttl="10m", show_spinner=False)
+def calculer_pipeline(empreinte: tuple, _image_rgb: np.ndarray, _key: ChaosKey) -> dict[str, Any]:
+    with verrou_calcul():  # une image à la fois, pour ne pas additionner les pics de mémoire
+        rendre_memoire()
+        resultat = run_pipeline(_image_rgb, _key)
+        rendre_memoire()
+        return resultat
+
+
 def pipeline_courant(image_rgb: np.ndarray, key: ChaosKey) -> dict[str, Any]:
     """Relance le chiffrement seulement si l'image ou la clé a changé."""
     empreinte = (image_rgb.shape, hashlib.sha256(image_rgb).hexdigest(), tuple(key.to_dict().values()))
-    memo = st.session_state.get("pipeline")
-    if memo is None or memo["empreinte"] != empreinte:
-        st.session_state.pop("pipeline", None)  # libère l'ancien résultat avant le calcul
-        with st.spinner("Génération des séquences chaotiques, chiffrement et déchiffrement..."):
-            memo = run_pipeline(image_rgb, key)
-        memo["empreinte"] = empreinte
-        st.session_state.pipeline = memo
-    return memo
+    with st.spinner("Génération des séquences chaotiques, chiffrement et déchiffrement..."):
+        return calculer_pipeline(empreinte, image_rgb, key)
 
 
 def run_pipeline(image_rgb: np.ndarray, key: ChaosKey) -> dict[str, Any]:
@@ -569,20 +593,20 @@ def render_tab_batch_and_limits(key: ChaosKey) -> None:
         c_dl1.download_button(
             "Exporter le benchmark (CSV)",
             data=df_batch.to_csv(index=False).encode("utf-8"),
-            file_name="benchmark_projet8.csv",
+            file_name="benchmark_chaoscrypt.csv",
             mime="text/csv",
             width="stretch",
         )
         c_dl2.download_button(
             "Exporter le benchmark (JSON)",
             data=df_batch.to_json(orient="records", indent=2).encode("utf-8"),
-            file_name="benchmark_projet8.json",
+            file_name="benchmark_chaoscrypt.json",
             mime="application/json",
             width="stretch",
         )
 
     st.divider()
-    st.subheader("Discussion et limites scientifiques (Partie 10 du notebook)")
+    st.subheader("Limites de la méthode")
     st.markdown(
         """
 - **Précision numérique finie (`float64`)** : les orbites chaotiques en virgule flottante peuvent présenter des cycles périodiques ou une dégénérescence réduisant l'espace effectif des clés.
