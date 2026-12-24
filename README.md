@@ -1,5 +1,10 @@
 # PixelLab — Projet 8
 
+La page d'accueil mène à deux espaces séparés :
+
+- **Image** (`/image`) : chiffrement d'images RGB par cartes chaotiques.
+- **Texte** (`/texte`) : César, affine, Vigenère, Hill, Feistel, DES, 3DES, AES et RSA, d'après le cours du Pr. EL KADDOUHI.
+
 L’interface regroupe les paramètres par carte et affiche les résultats de l’onglet sélectionné. Cette version a été testée sous Python 3.11 et 3.12 avec Streamlit 1.69. Les téléchargements PNG des onglets Chiffrer et Déchiffrer ont été vérifiés avec la mire chromatique.
 
 Dans CMD, à la racine du projet, exécuter les deux commandes suivantes.
@@ -20,9 +25,17 @@ Application web interactive déployant l'algorithme complet du notebook **`Proje
 
 ---
 
+## Espace Texte
+
+- **César, affine, Vigenère** : le texte passe en majuscules sans accents. Les espaces, chiffres et signes sont conservés et ne consomment pas la clé.
+- **Hill et RSA du cours** : seules les lettres A à Z sont chiffrées. Hill complète le dernier bloc par des X.
+- **Feistel, DES, 3DES, AES, RSA-OAEP** : tout texte UTF-8, avec un résultat en Base64 ou en hexadécimal. En CBC, l'IV est placé au début du résultat.
+- La fonction F et les sous-clés de Feistel sont simplifiées pour l'apprentissage. DES, 3DES, AES et RSA-OAEP utilisent PyCryptodome.
+- Page 38 du cours, « SALUT » avec la clé « CLEF » donne ULPZV, et non ULPAV : U (20) + F (5) = 25, soit Z.
+
 ## Vérification locale
 
-Le fichier `verification.txt` consigne les 20 tests exécutés. Pour les reproduire depuis la racine du dossier après installation :
+Le fichier `verification.txt` consigne les tests exécutés. Pour les reproduire depuis la racine du dossier après installation :
 
 ```bash
 python -m unittest discover -s tests -v
@@ -47,7 +60,11 @@ Pour une démonstration, choisir une mire, télécharger la clé JSON et le PNG 
 
 ```text
 ChaosCrypt/
-├── app.py                   # Interface web Streamlit (6 onglets)
+├── app.py                   # Point d'entrée : navigation entre les pages
+├── vues/
+│   ├── accueil.py           # Choix entre Image et Texte
+│   ├── image.py             # Espace Image (6 onglets)
+│   └── texte.py             # Espace Texte (9 méthodes)
 ├── requirements.txt         # Dépendances Python
 ├── Dockerfile               # Image Docker prête pour le cloud
 ├── .dockerignore
@@ -61,12 +78,15 @@ ChaosCrypt/
 │   ├── imports.py           # Lecture et contrôle de la clé JSON
 │   ├── interface.py         # Thème et composants visuels
 │   ├── metrics.py           # Entropie, corrélations, NPCR/UACI, sensibilité, keyspace
+│   ├── texte.py             # Méthodes de chiffrement de texte
 │   └── samples.py           # Import de toute image, mires et encodage PNG sans perte
 └── tests/
     ├── test_crypto.py       # Réversibilité, bijectivité, métriques
     ├── test_entrees.py      # Clé JSON et fichiers invalides
     ├── test_metriques.py    # NPCR, UACI et MSE comparés aux formules directes
-    └── test_toute_image.py  # Formats, tailles et conformité au notebook
+    ├── test_toute_image.py  # Formats, tailles et conformité au notebook
+    ├── test_texte.py        # Exemples du cours, vecteurs de référence, réversibilité
+    └── test_pages.py        # Parcours des pages
 ```
 
 ---
@@ -112,7 +132,7 @@ L'application sera accessible sur `http://localhost:8501`.
 
 ### Option A — Space Streamlit natif
 1. Créez un nouveau Space sur [huggingface.co/spaces](https://huggingface.co/spaces) avec le SDK **Streamlit**.
-2. Poussez tous les fichiers (`app.py`, `src/`, `requirements.txt`, `.streamlit/`).
+2. Poussez tous les fichiers (`app.py`, `vues/`, `src/`, `requirements.txt`, `.streamlit/`).
 
 ### Option B — Space Docker (ou Render / Railway / Cloud Run)
 Le `Dockerfile` fourni écoute automatiquement sur `${PORT:-8501}` :
