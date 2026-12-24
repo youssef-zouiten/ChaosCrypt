@@ -20,7 +20,8 @@ FORMATS = ["PNG", "JPEG", "WEBP", "BMP", "GIF", "TIFF", "AVIF", "HEIF"]
 
 MIN_PIXELS = 86  # 3 × N × M ≥ 256 pour construire P1 et P2
 # Au-delà, l'image est réduite avant chiffrement pour tenir dans la mémoire du serveur (~1 Go).
-MAX_PIXELS = int(os.environ.get("PIXELLAB_MAX_PIXELS", 8_300_000))
+# PIXELLAB_MAX_PIXELS est l'ancien nom de ce réglage, toujours accepté.
+MAX_PIXELS = int(os.environ.get("CHAOSCRYPT_MAX_PIXELS") or os.environ.get("PIXELLAB_MAX_PIXELS") or 8_300_000)
 # Au-delà, le fichier n'est pas décodé.
 MAX_DECODE = 120_000_000
 COTE_APERCU = 1200

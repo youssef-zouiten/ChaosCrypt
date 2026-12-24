@@ -167,7 +167,7 @@ def render_sidebar() -> tuple[np.ndarray | None, str, ChaosKey]:
         st.download_button(
             "Télécharger la clé JSON",
             data=json.dumps(key.to_dict(), indent=2),
-            file_name="cle_projet8.json",
+            file_name="cle_chaoscrypt.json",
             mime="application/json",
             width="stretch",
         )
@@ -593,14 +593,14 @@ def render_tab_batch_and_limits(key: ChaosKey) -> None:
         c_dl1.download_button(
             "Exporter le benchmark (CSV)",
             data=df_batch.to_csv(index=False).encode("utf-8"),
-            file_name="benchmark_projet8.csv",
+            file_name="benchmark_chaoscrypt.csv",
             mime="text/csv",
             width="stretch",
         )
         c_dl2.download_button(
             "Exporter le benchmark (JSON)",
             data=df_batch.to_json(orient="records", indent=2).encode("utf-8"),
-            file_name="benchmark_projet8.json",
+            file_name="benchmark_chaoscrypt.json",
             mime="application/json",
             width="stretch",
         )

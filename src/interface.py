@@ -84,7 +84,7 @@ def brand(etape):
     st.html("""<div class="brand8"><svg width="40" height="40" viewBox="0 0 40 40">
     <path fill="#1a58cc" d="M1 27L20 17 39 27 20 37Z"/>
     <path fill="#18baa6" d="M1 20L20 10 39 20 20 30Z"/>
-    <path fill="#193a76" d="M1 13L20 3 39 13 20 23Z"/></svg><div>Pixel<span>Lab</span></div></div>""")
+    <path fill="#193a76" d="M1 13L20 3 39 13 20 23Z"/></svg><div>Chaos<span>Crypt</span></div></div>""")
     st.page_link("vues/accueil.py", label="Changer d’espace", icon=":material/arrow_back:")
     etiquette("01", etape)
 

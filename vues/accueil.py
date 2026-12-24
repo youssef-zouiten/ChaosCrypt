@@ -15,7 +15,8 @@ def carte(titre: str, description: str, detail: str, bouton: str, page: str) -> 
 # L'image importée peut occuper 25 Mo : on la libère en quittant l'espace Image.
 st.session_state.pop("image_importee", None)
 
-ui.header("Que voulez-vous chiffrer ?", "Choisissez un espace. Vous pourrez en changer à tout moment.")
+ui.header("ChaosCrypt", "Plateforme interactive de chiffrement d’images et de textes")
+st.subheader("Que voulez-vous chiffrer ?")
 gauche, droite = st.columns(2)
 with gauche:
     carte(
