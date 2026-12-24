@@ -12,9 +12,8 @@ def carte(titre: str, description: str, detail: str, bouton: str, page: str) -> 
             st.switch_page(page)
 
 
-# L'image et son résultat occupent plusieurs centaines de Mo : on les libère en quittant l'espace Image.
-for cle in ("pipeline", "image_importee"):
-    st.session_state.pop(cle, None)
+# L'image importée peut occuper 25 Mo : on la libère en quittant l'espace Image.
+st.session_state.pop("image_importee", None)
 
 ui.header("Que voulez-vous chiffrer ?", "Choisissez un espace. Vous pourrez en changer à tout moment.")
 gauche, droite = st.columns(2)

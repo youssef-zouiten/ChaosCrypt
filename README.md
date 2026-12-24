@@ -50,7 +50,7 @@ Les tests comparent le chiffré, octet par octet, à une transcription directe d
 - **Grandes images** : jusqu'à 8,3 millions de pixels (4K), l'image est chiffrée telle quelle. Au-delà, elle est réduite avant chiffrement et le site l'indique. Le déchiffrement restitue alors exactement la version réduite. Au-delà de 120 millions de pixels, le fichier est refusé.
 - **Poids** : 100 Mo par fichier (`maxUploadSize` dans `.streamlit/config.toml`), 4 Kio par clé JSON.
 
-La variable d'environnement `PIXELLAB_MAX_PIXELS` règle le seuil de réduction selon la mémoire du serveur. Pics mesurés pour une session, tous onglets ouverts : environ 0,7 Go à 2 000 000, 0,95 Go à 8 300 000 (valeur par défaut) et 1,2 Go à 12 500 000 (photo de 12 Mpx non réduite). L'application seule occupe environ 0,35 Go.
+La variable d'environnement `PIXELLAB_MAX_PIXELS` règle le seuil de réduction selon la mémoire du serveur. Pics mesurés pour une session, tous onglets ouverts : environ 0,7 Go à 2 000 000, 0,95 Go à 8 300 000 (valeur par défaut) et 1,2 Go à 12 500 000 (photo de 12 Mpx non réduite). L'application seule occupe environ 0,35 Go. Le serveur garde au plus deux résultats d'image à la fois : avec cinq visiteurs ayant chacun chiffré une image de 8,25 millions de pixels, il occupe environ 1,1 Go, contre 1,9 Go sans cette limite.
 
 Utiliser des images non sensibles. Conserver le fichier JSON séparément du PNG chiffré. Le JSON contient les six paramètres en clair.
 
