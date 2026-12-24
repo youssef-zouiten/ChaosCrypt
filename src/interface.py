@@ -43,13 +43,17 @@ def theme():
     .panel8 footer{font-size:13px;color:#4b607b;margin-top:11px;overflow-wrap:anywhere}
     [data-testid=stDownloadButton] button,[data-testid=stButton] button{border-radius:9px;font-weight:600}
     .stMain [data-testid=stDownloadButton] button{min-height:44px}
+    .choix8{display:flex;flex-direction:column;gap:8px;min-height:130px}
+    .choix8 b{font-size:22px;letter-spacing:-.5px}
+    .choix8 p{margin:0;color:#4b607b;font-size:15px;line-height:1.5}
+    .choix8 small{color:#1554b7;font:600 12px monospace;line-height:1.7}
     .stMain h3{letter-spacing:-.4px;font-size:20px}
     @media(max-width:950px){.pair8{grid-template-columns:1fr}.hero8{padding:20px}.hero8 img{opacity:.42}.hero8 div{font-size:13px}}
     @media(max-width:700px){.stMainBlockContainer{padding:4rem 14px 2rem}.stMain [data-testid=stHorizontalBlock]:has([data-testid=stMetric]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}[data-testid=stMetric]{padding:12px;min-height:80px}.hero8 h1{max-width:270px}}
     </style>""")
 
 
-def header():
+def header(titre, sous_titre):
     # Tracé décoratif indépendant des images et de la clé.
     curves = []
     for i in range(38):
@@ -63,15 +67,21 @@ def header():
            + ''.join(curves) + '</svg>')
     st.html(f"""<section class="hero8"><img alt="" src="data:image/svg+xml;base64,{b64encode(svg.encode()).decode()}">
     <small>PROJET 08 &nbsp; / &nbsp; ENS DE MEKNÈS</small>
-    <h1>Chiffrement d’images RGB</h1><div>Trois cartes chaotiques · Deux permutations · Deux S-Box</div></section>""")
+    <h1>{escape(titre)}</h1><div>{escape(sous_titre)}</div></section>""")
 
 
-def brand():
+def brand(etape):
+    """Logo, retour à l'accueil et titre de la première étape de la barre latérale."""
     st.html("""<div class="brand8"><svg width="40" height="40" viewBox="0 0 40 40">
     <path fill="#1a58cc" d="M1 27L20 17 39 27 20 37Z"/>
     <path fill="#18baa6" d="M1 20L20 10 39 20 20 30Z"/>
-    <path fill="#193a76" d="M1 13L20 3 39 13 20 23Z"/></svg><div>Pixel<span>Lab</span></div></div>
-    <div class="label8"><b>01</b> Image source</div>""")
+    <path fill="#193a76" d="M1 13L20 3 39 13 20 23Z"/></svg><div>Pixel<span>Lab</span></div></div>""")
+    st.page_link("vues/accueil.py", label="Changer d’espace", icon=":material/arrow_back:")
+    etiquette("01", etape)
+
+
+def etiquette(numero, titre):
+    st.html(f'<div class="label8"><b>{numero}</b> {escape(titre)}</div>')
 
 
 def pair(left, right, name, decrypt=False):
